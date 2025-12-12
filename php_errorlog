@@ -1,0 +1,1 @@
+[11-Dec-2025 21:37:41 Europe/Berlin] Email failed: SMTP Error: Could not connect to SMTP host. Failed to connect to server SMTP server error: Failed to connect to server Additional SMTP info: php_network_getaddresses: getaddrinfo for smtp.keller-digital.com failed: Name or service not known

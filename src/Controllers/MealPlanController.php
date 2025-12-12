@@ -8,6 +8,7 @@ use App\Models\MealPlan;
 use App\Models\Family;
 use App\Services\MealPlanGenerator;
 use App\Services\ShoppingListGenerator;
+use App\Services\RecipeImporter;
 use App\Services\EmailService;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -20,6 +21,7 @@ class MealPlanController
     private Family $familyModel;
     private MealPlanGenerator $generator;
     private ShoppingListGenerator $shoppingGenerator;
+    private RecipeImporter $recipeImporter;
     private EmailService $emailService;
     private array $config;
 
@@ -31,6 +33,7 @@ class MealPlanController
         $this->familyModel = new Family($db);
         $this->generator = new MealPlanGenerator($db, $config);
         $this->shoppingGenerator = new ShoppingListGenerator($db);
+        $this->recipeImporter = new RecipeImporter($db);
         $this->emailService = new EmailService($db, $config);
     }
 
@@ -81,6 +84,12 @@ class MealPlanController
                 $weekStart = $data['week_start'] ?? date('Y-m-d', strtotime('monday this week'));
                 $result = $this->generator->generateWeekPlanBatch($familyId, $weekStart, $saveToDb);
 
+                // Auto-import recipes to structured database
+                if ($saveToDb && !empty($result['meal_plan_id'])) {
+                    $importStats = $this->recipeImporter->importWeekPlan($result['meal_plan_id']);
+                    $result['import_stats'] = $importStats;
+                }
+
                 return $this->json($response, [
                     'success' => true,
                     'meal_plan_id' => $result['meal_plan_id'],
@@ -91,6 +100,7 @@ class MealPlanController
                     'total_cost' => $result['total_cost'],
                     'days' => $result['days'],
                     'errors' => $result['errors'],
+                    'import_stats' => $result['import_stats'] ?? null,
                 ], 201);
             } else {
                 // Generate single day

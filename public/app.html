@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>FamilyMeal - Dein Familien-Essensplaner</title>
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍽️</text></svg>">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+    <style>
+        [x-cloak] { display: none !important; }
+
+        .slide-enter { animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .meal-card {
+            transition: all 0.2s;
+        }
+        .meal-card:active {
+            transform: scale(0.98);
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+        /* Safe area padding for iOS */
+        .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 16px); }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen" x-data="app()" x-init="init()">
+
+<!-- Loading Screen -->
+<div x-show="loading" x-cloak class="fixed inset-0 bg-white z-50 flex items-center justify-center">
+    <div class="text-center">
+        <div class="text-6xl mb-4">🍽️</div>
+        <div class="text-xl font-semibold text-gray-700">FamilyMeal</div>
+        <div class="mt-4">
+            <i class="fas fa-spinner fa-spin text-blue-600 text-2xl"></i>
+        </div>
+    </div>
+</div>
+
+<!-- Auth Screen -->
+<div x-show="!user && !loading" x-cloak class="min-h-screen flex flex-col">
+    <!-- Header -->
+    <div class="bg-gradient-to-br from-blue-600 to-blue-700 text-white p-8 text-center">
+        <div class="text-5xl mb-4">🍽️</div>
+        <h1 class="text-3xl font-bold">FamilyMeal</h1>
+        <p class="mt-2 text-blue-100">Intelligente Essensplanung für die ganze Familie</p>
+    </div>
+
+    <!-- Auth Forms -->
+    <div class="flex-1 p-6 max-w-md mx-auto w-full">
+        <!-- Login Form -->
+        <div x-show="authMode === 'login'" class="slide-enter">
+            <h2 class="text-xl font-semibold mb-6">Anmelden</h2>
+
+            <form @submit.prevent="login()">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">E-Mail</label>
+                    <input type="email" x-model="authForm.email" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Passwort</label>
+                    <input type="password" x-model="authForm.password" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+
+                <button type="submit" :disabled="authLoading"
+                        class="w-full bg-blue-600 text-white py-3 rounded-xl font-semibold hover:bg-blue-700 transition disabled:opacity-50">
+                    <span x-show="!authLoading">Anmelden</span>
+                    <span x-show="authLoading"><i class="fas fa-spinner fa-spin"></i></span>
+                </button>
+            </form>
+
+            <p class="mt-6 text-center text-gray-600">
+                Noch kein Konto?
+                <button @click="authMode = 'register'" class="text-blue-600 font-semibold">Registrieren</button>
+            </p>
+        </div>
+
+        <!-- Register Form -->
+        <div x-show="authMode === 'register'" class="slide-enter">
+            <h2 class="text-xl font-semibold mb-6">Registrieren</h2>
+
+            <form @submit.prevent="register()">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Familienname</label>
+                    <input type="text" x-model="authForm.family_name" required
+                           placeholder="z.B. Familie Müller"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Dein Name</label>
+                    <input type="text" x-model="authForm.display_name" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">E-Mail</label>
+                    <input type="email" x-model="authForm.email" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Passwort</label>
+                    <input type="password" x-model="authForm.password" required minlength="8"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    <p class="text-xs text-gray-500 mt-1">Mindestens 8 Zeichen</p>
+                </div>
+
+                <button type="submit" :disabled="authLoading"
+                        class="w-full bg-blue-600 text-white py-3 rounded-xl font-semibold hover:bg-blue-700 transition disabled:opacity-50">
+                    <span x-show="!authLoading">Kostenlos starten</span>
+                    <span x-show="authLoading"><i class="fas fa-spinner fa-spin"></i></span>
+                </button>
+            </form>
+
+            <p class="mt-6 text-center text-gray-600">
+                Bereits registriert?
+                <button @click="authMode = 'login'" class="text-blue-600 font-semibold">Anmelden</button>
+            </p>
+        </div>
+
+        <!-- Error Message -->
+        <div x-show="authError" x-cloak class="mt-4 p-4 bg-red-50 text-red-700 rounded-xl text-sm">
+            <i class="fas fa-exclamation-circle mr-2"></i>
+            <span x-text="authError"></span>
+        </div>
+    </div>
+</div>
+
+<!-- Main App -->
+<div x-show="user && !loading" x-cloak class="min-h-screen pb-20">
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm sticky top-0 z-40">
+        <div class="px-4 py-3 flex items-center justify-between">
+            <div>
+                <h1 class="font-bold text-lg text-gray-800" x-text="user?.family_name || 'FamilyMeal'"></h1>
+                <p class="text-xs text-gray-500" x-text="getGreeting()"></p>
+            </div>
+            <button @click="showMenu = !showMenu" class="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center">
+                <i class="fas fa-bars text-gray-600"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Page Content -->
+    <main class="p-4">
+
+        <!-- Dashboard / Current Week -->
+        <div x-show="currentPage === 'home'" class="slide-enter">
+            <!-- Current Week Card -->
+            <div class="bg-gradient-to-br from-blue-600 to-blue-700 rounded-2xl p-6 text-white mb-6">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-blue-100 text-sm">Diese Woche</p>
+                        <h2 class="text-2xl font-bold mt-1" x-text="getCurrentWeekRange()"></h2>
+                    </div>
+                    <div class="bg-white/20 rounded-xl p-3">
+                        <i class="fas fa-calendar-week text-2xl"></i>
+                    </div>
+                </div>
+
+                <div class="mt-6" x-show="!currentMealPlan">
+                    <button @click="generateMealPlan()" :disabled="generating"
+                            class="w-full bg-white text-blue-600 py-3 rounded-xl font-semibold hover:bg-blue-50 transition disabled:opacity-50">
+                        <span x-show="!generating">
+                            <i class="fas fa-magic mr-2"></i>Wochenplan erstellen
+                        </span>
+                        <span x-show="generating">
+                            <i class="fas fa-spinner fa-spin mr-2"></i>AI plant...
+                        </span>
+                    </button>
+                </div>
+
+                <div class="mt-4 flex gap-3" x-show="currentMealPlan">
+                    <button @click="currentPage = 'mealplan'"
+                            class="flex-1 bg-white/20 py-2 rounded-xl text-sm font-medium hover:bg-white/30 transition">
+                        <i class="fas fa-utensils mr-2"></i>Plan ansehen
+                    </button>
+                    <button @click="generateShoppingList()" :disabled="generating"
+                            class="flex-1 bg-white py-2 rounded-xl text-sm font-medium text-blue-600 hover:bg-blue-50 transition">
+                        <i class="fas fa-shopping-cart mr-2"></i>Einkaufsliste
+                    </button>
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <button @click="currentPage = 'profiles'"
+                        class="bg-white p-4 rounded-xl shadow-sm text-left hover:shadow-md transition">
+                    <div class="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center mb-3">
+                        <i class="fas fa-users text-purple-600"></i>
+                    </div>
+                    <h3 class="font-semibold text-gray-800">Profile</h3>
+                    <p class="text-xs text-gray-500 mt-1" x-text="(profiles?.length || 0) + ' Familienmitglieder'"></p>
+                </button>
+
+                <button @click="currentPage = 'preferences'"
+                        class="bg-white p-4 rounded-xl shadow-sm text-left hover:shadow-md transition">
+                    <div class="w-10 h-10 bg-orange-100 rounded-full flex items-center justify-center mb-3">
+                        <i class="fas fa-sliders-h text-orange-600"></i>
+                    </div>
+                    <h3 class="font-semibold text-gray-800">Präferenzen</h3>
+                    <p class="text-xs text-gray-500 mt-1">Vorlieben anpassen</p>
+                </button>
+            </div>
+
+            <!-- Today's Meals -->
+            <div x-show="currentMealPlan">
+                <h3 class="font-semibold text-gray-800 mb-3">Heute</h3>
+                <div class="space-y-3">
+                    <template x-for="meal in getTodaysMeals()" :key="meal.id">
+                        <div class="meal-card bg-white rounded-xl p-4 shadow-sm flex items-center gap-4"
+                             @click="showMealDetail(meal)">
+                            <div class="w-14 h-14 bg-gray-100 rounded-xl flex items-center justify-center text-2xl">
+                                <span x-text="getMealIcon(meal.meal_type)"></span>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <p class="text-xs text-gray-500 capitalize" x-text="getMealTypeLabel(meal.meal_type)"></p>
+                                <h4 class="font-medium text-gray-800 truncate" x-text="meal.recipe_name"></h4>
+                                <p class="text-xs text-gray-500" x-text="meal.calories_per_serving + ' kcal'"></p>
+                            </div>
+                            <div x-show="meal.is_cooked" class="text-green-500">
+                                <i class="fas fa-check-circle text-xl"></i>
+                            </div>
+                        </div>
+                    </template>
+                    <p x-show="getTodaysMeals().length === 0" class="text-center text-gray-500 py-4">
+                        Keine Mahlzeiten für heute geplant
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Meal Plan View -->
+        <div x-show="currentPage === 'mealplan'" class="slide-enter">
+            <div class="flex items-center justify-between mb-4">
+                <button @click="currentPage = 'home'" class="text-gray-600">
+                    <i class="fas fa-arrow-left mr-2"></i>Zurück
+                </button>
+                <h2 class="font-semibold">Wochenplan</h2>
+                <div class="w-10"></div>
+            </div>
+
+            <template x-if="currentMealPlan && currentMealPlan.days">
+                <div class="space-y-6">
+                    <template x-for="(day, dayNum) in currentMealPlan.days" :key="dayNum">
+                        <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                            <div class="bg-gray-50 px-4 py-2 border-b">
+                                <h3 class="font-semibold" x-text="day.day_name + ', ' + formatDate(day.date)"></h3>
+                            </div>
+                            <div class="divide-y">
+                                <template x-for="mealType in ['breakfast', 'lunch', 'dinner']" :key="mealType">
+                                    <div x-show="day.meals && day.meals[mealType]">
+                                        <template x-for="meal in (day.meals[mealType] || [])" :key="meal.id">
+                                            <div class="p-4 flex items-center gap-3" @click="showMealDetail(meal)">
+                                                <div class="text-xl" x-text="getMealIcon(mealType)"></div>
+                                                <div class="flex-1 min-w-0">
+                                                    <p class="text-xs text-gray-500" x-text="getMealTypeLabel(mealType)"></p>
+                                                    <p class="font-medium truncate" x-text="meal.recipe_name"></p>
+                                                </div>
+                                                <span class="text-xs text-gray-500" x-text="meal.calories_per_serving + ' kcal'"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </template>
+        </div>
+
+        <!-- Profiles Page -->
+        <div x-show="currentPage === 'profiles'" class="slide-enter">
+            <div class="flex items-center justify-between mb-4">
+                <button @click="currentPage = 'home'" class="text-gray-600">
+                    <i class="fas fa-arrow-left mr-2"></i>Zurück
+                </button>
+                <h2 class="font-semibold">Familienmitglieder</h2>
+                <button @click="showAddProfile = true" class="text-blue-600">
+                    <i class="fas fa-plus"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3">
+                <template x-for="profile in profiles" :key="profile.id">
+                    <div class="bg-white rounded-xl p-4 shadow-sm">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-full flex items-center justify-center text-white font-bold text-lg"
+                                 :style="'background-color: ' + profile.avatar_color">
+                                <span x-text="profile.display_name.charAt(0).toUpperCase()"></span>
+                            </div>
+                            <div class="flex-1">
+                                <h4 class="font-semibold" x-text="profile.display_name"></h4>
+                                <p class="text-sm text-gray-500">
+                                    <span x-text="profile.target_calories"></span> kcal/Tag
+                                    <span class="mx-1">·</span>
+                                    <span x-text="getGoalLabel(profile.goal)"></span>
+                                </p>
+                            </div>
+                            <button @click="editProfile(profile)" class="text-gray-400 hover:text-gray-600">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <!-- Settings Page -->
+        <div x-show="currentPage === 'settings'" class="slide-enter">
+            <div class="flex items-center justify-between mb-6">
+                <button @click="currentPage = 'home'" class="text-gray-600">
+                    <i class="fas fa-arrow-left mr-2"></i>Zurück
+                </button>
+                <h2 class="font-semibold">Einstellungen</h2>
+                <div class="w-10"></div>
+            </div>
+
+            <div class="space-y-4">
+                <!-- Subscription -->
+                <div class="bg-white rounded-xl p-4 shadow-sm">
+                    <h3 class="font-semibold mb-2">Abonnement</h3>
+                    <p class="text-sm text-gray-600 mb-3">
+                        Plan: <span class="font-medium capitalize" x-text="user?.subscription_plan || 'Free'"></span>
+                        <span class="mx-1">·</span>
+                        Status: <span class="font-medium capitalize" x-text="user?.subscription_status || 'Trial'"></span>
+                    </p>
+                    <button @click="openBillingPortal()"
+                            class="text-blue-600 text-sm font-medium">
+                        <i class="fas fa-external-link-alt mr-1"></i>Abonnement verwalten
+                    </button>
+                </div>
+
+                <!-- Account -->
+                <div class="bg-white rounded-xl p-4 shadow-sm">
+                    <h3 class="font-semibold mb-2">Account</h3>
+                    <p class="text-sm text-gray-600 mb-3" x-text="user?.email"></p>
+                    <button @click="changePassword()" class="text-blue-600 text-sm font-medium">
+                        Passwort ändern
+                    </button>
+                </div>
+
+                <!-- Logout -->
+                <button @click="logout()"
+                        class="w-full bg-red-50 text-red-600 py-3 rounded-xl font-medium hover:bg-red-100 transition">
+                    <i class="fas fa-sign-out-alt mr-2"></i>Abmelden
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t safe-bottom z-40">
+        <div class="flex justify-around items-center h-16">
+            <button @click="currentPage = 'home'"
+                    :class="currentPage === 'home' ? 'text-blue-600' : 'text-gray-400'"
+                    class="flex flex-col items-center justify-center w-16 py-2">
+                <i class="fas fa-home text-xl"></i>
+                <span class="text-xs mt-1">Home</span>
+            </button>
+            <button @click="currentPage = 'mealplan'"
+                    :class="currentPage === 'mealplan' ? 'text-blue-600' : 'text-gray-400'"
+                    class="flex flex-col items-center justify-center w-16 py-2">
+                <i class="fas fa-calendar-alt text-xl"></i>
+                <span class="text-xs mt-1">Plan</span>
+            </button>
+            <button @click="currentPage = 'profiles'"
+                    :class="currentPage === 'profiles' ? 'text-blue-600' : 'text-gray-400'"
+                    class="flex flex-col items-center justify-center w-16 py-2">
+                <i class="fas fa-users text-xl"></i>
+                <span class="text-xs mt-1">Profile</span>
+            </button>
+            <button @click="currentPage = 'settings'"
+                    :class="currentPage === 'settings' ? 'text-blue-600' : 'text-gray-400'"
+                    class="flex flex-col items-center justify-center w-16 py-2">
+                <i class="fas fa-cog text-xl"></i>
+                <span class="text-xs mt-1">Mehr</span>
+            </button>
+        </div>
+    </nav>
+
+</div>
+
+<!-- Menu Overlay -->
+<div x-show="showMenu" x-cloak
+     @click="showMenu = false"
+     class="fixed inset-0 bg-black/50 z-50"
+     x-transition:enter="transition ease-out duration-200"
+     x-transition:enter-start="opacity-0"
+     x-transition:enter-end="opacity-100"
+     x-transition:leave="transition ease-in duration-150"
+     x-transition:leave-start="opacity-100"
+     x-transition:leave-end="opacity-0">
+    <div @click.stop class="absolute right-4 top-16 bg-white rounded-xl shadow-lg py-2 min-w-[200px]">
+        <button @click="generateMealPlan(); showMenu = false"
+                class="w-full px-4 py-3 text-left hover:bg-gray-50 flex items-center">
+            <i class="fas fa-magic w-6 text-blue-600"></i>
+            <span>Neuen Plan erstellen</span>
+        </button>
+        <button @click="generateShoppingList(); showMenu = false"
+                class="w-full px-4 py-3 text-left hover:bg-gray-50 flex items-center">
+            <i class="fas fa-shopping-cart w-6 text-green-600"></i>
+            <span>Einkaufsliste</span>
+        </button>
+        <hr class="my-2">
+        <button @click="logout(); showMenu = false"
+                class="w-full px-4 py-3 text-left hover:bg-gray-50 flex items-center text-red-600">
+            <i class="fas fa-sign-out-alt w-6"></i>
+            <span>Abmelden</span>
+        </button>
+    </div>
+</div>
+
+<!-- Toast Notifications -->
+<div x-show="toast.show" x-cloak
+     class="fixed top-4 left-4 right-4 z-50"
+     x-transition:enter="transition ease-out duration-300"
+     x-transition:enter-start="opacity-0 transform -translate-y-4"
+     x-transition:enter-end="opacity-100 transform translate-y-0"
+     x-transition:leave="transition ease-in duration-200"
+     x-transition:leave-start="opacity-100"
+     x-transition:leave-end="opacity-0">
+    <div class="max-w-md mx-auto p-4 rounded-xl shadow-lg"
+         :class="toast.type === 'error' ? 'bg-red-500 text-white' : 'bg-green-500 text-white'">
+        <div class="flex items-center">
+            <i :class="toast.type === 'error' ? 'fas fa-exclamation-circle' : 'fas fa-check-circle'" class="mr-3"></i>
+            <span x-text="toast.message"></span>
+        </div>
+    </div>
+</div>
+
+<script>
+const API_BASE = '/api';
+
+function app() {
+    return {
+        // State
+        loading: true,
+        user: null,
+        token: null,
+        profiles: [],
+        currentMealPlan: null,
+        currentPage: 'home',
+        showMenu: false,
+        showAddProfile: false,
+
+        // Auth
+        authMode: 'login',
+        authLoading: false,
+        authError: null,
+        authForm: {
+            email: '',
+            password: '',
+            family_name: '',
+            display_name: '',
+        },
+
+        // UI
+        generating: false,
+        toast: { show: false, message: '', type: 'success' },
+
+        // Init
+        async init() {
+            this.token = localStorage.getItem('token');
+            if (this.token) {
+                try {
+                    await this.loadUser();
+                    await this.loadProfiles();
+                    await this.loadCurrentMealPlan();
+                } catch (e) {
+                    this.token = null;
+                    localStorage.removeItem('token');
+                }
+            }
+            this.loading = false;
+        },
+
+        // API helper
+        async api(endpoint, options = {}) {
+            const headers = {
+                'Content-Type': 'application/json',
+            };
+            if (this.token) {
+                headers['Authorization'] = `Bearer ${this.token}`;
+            }
+
+            const res = await fetch(API_BASE + endpoint, {
+                ...options,
+                headers: { ...headers, ...options.headers },
+                body: options.body ? JSON.stringify(options.body) : undefined,
+            });
+
+            const data = await res.json();
+            if (!data.success && res.status === 401) {
+                this.logout();
+                throw new Error('Session abgelaufen');
+            }
+            return data;
+        },
+
+        // Auth methods
+        async login() {
+            this.authLoading = true;
+            this.authError = null;
+            try {
+                const data = await this.api('/auth/login', {
+                    method: 'POST',
+                    body: {
+                        email: this.authForm.email,
+                        password: this.authForm.password,
+                    },
+                });
+
+                if (data.success) {
+                    this.token = data.token;
+                    localStorage.setItem('token', data.token);
+                    this.user = data.user;
+                    await this.loadProfiles();
+                    await this.loadCurrentMealPlan();
+                    this.showToast('Willkommen zurück!', 'success');
+                } else {
+                    this.authError = data.error || 'Login fehlgeschlagen';
+                }
+            } catch (e) {
+                this.authError = e.message;
+            }
+            this.authLoading = false;
+        },
+
+        async register() {
+            this.authLoading = true;
+            this.authError = null;
+            try {
+                const data = await this.api('/auth/register', {
+                    method: 'POST',
+                    body: this.authForm,
+                });
+
+                if (data.success) {
+                    this.token = data.token;
+                    localStorage.setItem('token', data.token);
+                    this.user = data.user;
+                    await this.loadProfiles();
+                    this.showToast('Willkommen bei FamilyMeal!', 'success');
+                } else {
+                    this.authError = data.error || data.errors?.join(', ') || 'Registrierung fehlgeschlagen';
+                }
+            } catch (e) {
+                this.authError = e.message;
+            }
+            this.authLoading = false;
+        },
+
+        logout() {
+            this.token = null;
+            this.user = null;
+            this.profiles = [];
+            this.currentMealPlan = null;
+            localStorage.removeItem('token');
+            this.currentPage = 'home';
+        },
+
+        // Data loading
+        async loadUser() {
+            const data = await this.api('/auth/me');
+            if (data.success) {
+                this.user = data.user;
+            }
+        },
+
+        async loadProfiles() {
+            const data = await this.api('/profiles');
+            if (data.success) {
+                this.profiles = data.profiles;
+            }
+        },
+
+        async loadCurrentMealPlan() {
+            const data = await this.api('/meal-plans/current');
+            if (data.success && data.meal_plan) {
+                this.currentMealPlan = data.meal_plan;
+            }
+        },
+
+        // Meal Plan
+        async generateMealPlan() {
+            this.generating = true;
+            try {
+                const data = await this.api('/meal-plans/generate', { method: 'POST' });
+                if (data.success) {
+                    this.currentMealPlan = data.meal_plan;
+                    this.showToast('Wochenplan erstellt!', 'success');
+                } else {
+                    this.showToast(data.error || 'Fehler beim Erstellen', 'error');
+                }
+            } catch (e) {
+                this.showToast(e.message, 'error');
+            }
+            this.generating = false;
+        },
+
+        async generateShoppingList() {
+            if (!this.currentMealPlan) return;
+
+            try {
+                const data = await this.api(`/meal-plans/${this.currentMealPlan.id}/shopping-list`);
+                if (data.success) {
+                    // Open shopping list modal or navigate
+                    this.showToast('Einkaufsliste erstellt!', 'success');
+                    console.log('Shopping list:', data.shopping_list);
+                }
+            } catch (e) {
+                this.showToast(e.message, 'error');
+            }
+        },
+
+        // Helpers
+        getGreeting() {
+            const hour = new Date().getHours();
+            if (hour < 12) return 'Guten Morgen!';
+            if (hour < 18) return 'Guten Tag!';
+            return 'Guten Abend!';
+        },
+
+        getCurrentWeekRange() {
+            const now = new Date();
+            const monday = new Date(now);
+            monday.setDate(now.getDate() - now.getDay() + 1);
+            const sunday = new Date(monday);
+            sunday.setDate(monday.getDate() + 6);
+
+            return `${monday.getDate()}.${monday.getMonth() + 1}. - ${sunday.getDate()}.${sunday.getMonth() + 1}.`;
+        },
+
+        getTodaysMeals() {
+            if (!this.currentMealPlan || !this.currentMealPlan.days) return [];
+
+            const today = new Date().getDay();
+            const dayNum = today === 0 ? 7 : today; // Convert Sunday from 0 to 7
+
+            const day = this.currentMealPlan.days[dayNum];
+            if (!day || !day.meals) return [];
+
+            const meals = [];
+            ['breakfast', 'lunch', 'dinner'].forEach(type => {
+                if (day.meals[type]) {
+                    meals.push(...day.meals[type]);
+                }
+            });
+
+            return meals;
+        },
+
+        getMealIcon(type) {
+            const icons = {
+                breakfast: '🥐',
+                lunch: '🥗',
+                dinner: '🍽️',
+                snack: '🍎',
+            };
+            return icons[type] || '🍴';
+        },
+
+        getMealTypeLabel(type) {
+            const labels = {
+                breakfast: 'Frühstück',
+                lunch: 'Mittagessen',
+                dinner: 'Abendessen',
+                snack: 'Snack',
+            };
+            return labels[type] || type;
+        },
+
+        getGoalLabel(goal) {
+            const labels = {
+                loss: 'Abnehmen',
+                hold: 'Halten',
+                gain: 'Zunehmen',
+            };
+            return labels[goal] || goal;
+        },
+
+        formatDate(dateStr) {
+            const date = new Date(dateStr);
+            return `${date.getDate()}.${date.getMonth() + 1}.`;
+        },
+
+        showMealDetail(meal) {
+            // TODO: Show meal detail modal
+            console.log('Show meal:', meal);
+        },
+
+        editProfile(profile) {
+            // TODO: Show edit profile modal
+            console.log('Edit profile:', profile);
+        },
+
+        async openBillingPortal() {
+            try {
+                const data = await this.api('/subscription/portal', { method: 'POST' });
+                if (data.success && data.portal_url) {
+                    window.open(data.portal_url, '_blank');
+                }
+            } catch (e) {
+                this.showToast(e.message, 'error');
+            }
+        },
+
+        changePassword() {
+            // TODO: Show change password modal
+        },
+
+        showToast(message, type = 'success') {
+            this.toast = { show: true, message, type };
+            setTimeout(() => {
+                this.toast.show = false;
+            }, 3000);
+        },
+    };
+}
+</script>
+
+</body>
+</html>

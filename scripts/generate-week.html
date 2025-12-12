@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wochenplan Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen p-8">
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-3xl font-bold mb-8">Wochenplan Generator</h1>
+
+        <div class="bg-white rounded-lg shadow p-6 mb-6">
+            <div class="flex gap-4 mb-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Wochenstart (Montag)</label>
+                    <input type="date" id="weekStart" class="border rounded px-3 py-2">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Family ID</label>
+                    <input type="number" id="familyId" value="1" class="border rounded px-3 py-2 w-20">
+                </div>
+            </div>
+
+            <button onclick="startGeneration()" id="startBtn"
+                class="bg-green-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-green-700">
+                Wochenplan generieren
+            </button>
+
+            <button onclick="startGeneration(true)" id="forceBtn"
+                class="bg-orange-500 text-white px-6 py-3 rounded-lg font-semibold hover:bg-orange-600 ml-2">
+                Neu generieren (Force)
+            </button>
+        </div>
+
+        <!-- Progress -->
+        <div class="bg-white rounded-lg shadow p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4">Fortschritt</h2>
+
+            <div class="space-y-3" id="daysList">
+                <!-- Days will be added here -->
+            </div>
+
+            <div class="mt-4 pt-4 border-t hidden" id="summary">
+                <div class="grid grid-cols-3 gap-4 text-center">
+                    <div>
+                        <div class="text-3xl font-bold text-green-600" id="daysCompleted">0</div>
+                        <div class="text-sm text-gray-500">Tage fertig</div>
+                    </div>
+                    <div>
+                        <div class="text-3xl font-bold text-blue-600" id="totalCost">€0.00</div>
+                        <div class="text-sm text-gray-500">Gesamtkosten</div>
+                    </div>
+                    <div>
+                        <div class="text-3xl font-bold text-purple-600" id="totalTime">0s</div>
+                        <div class="text-sm text-gray-500">Gesamtzeit</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results -->
+        <div class="bg-white rounded-lg shadow p-6 hidden" id="resultsSection">
+            <h2 class="text-xl font-semibold mb-4">Ergebnisse</h2>
+            <div id="results" class="space-y-4"></div>
+        </div>
+    </div>
+
+    <script>
+        const dayNames = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+        let results = [];
+        let totalCost = 0;
+        let totalTime = 0;
+
+        // Set default week start to current Monday
+        document.addEventListener('DOMContentLoaded', () => {
+            const today = new Date();
+            const monday = new Date(today);
+            monday.setDate(today.getDate() - today.getDay() + 1);
+            document.getElementById('weekStart').value = monday.toISOString().split('T')[0];
+        });
+
+        async function startGeneration(force = false) {
+            const weekStart = document.getElementById('weekStart').value;
+            const familyId = document.getElementById('familyId').value;
+
+            if (!weekStart) {
+                alert('Bitte Wochenstart wählen');
+                return;
+            }
+
+            // Reset
+            results = [];
+            totalCost = 0;
+            totalTime = 0;
+            document.getElementById('daysList').innerHTML = '';
+            document.getElementById('results').innerHTML = '';
+            document.getElementById('summary').classList.remove('hidden');
+            document.getElementById('resultsSection').classList.add('hidden');
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('forceBtn').disabled = true;
+
+            // Create day rows
+            for (let i = 0; i < 7; i++) {
+                const date = new Date(weekStart);
+                date.setDate(date.getDate() + i);
+                const dateStr = date.toISOString().split('T')[0];
+
+                const row = document.createElement('div');
+                row.id = `day-${i}`;
+                row.className = 'flex items-center gap-4 p-3 bg-gray-50 rounded';
+                row.innerHTML = `
+                    <div class="w-32 font-medium">${dayNames[i]}</div>
+                    <div class="w-28 text-gray-500">${dateStr}</div>
+                    <div class="flex-1">
+                        <div class="h-2 bg-gray-200 rounded overflow-hidden">
+                            <div class="h-full bg-blue-500 transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="w-24 text-right text-sm status">Warten...</div>
+                `;
+                document.getElementById('daysList').appendChild(row);
+            }
+
+            // Generate each day sequentially
+            for (let i = 0; i < 7; i++) {
+                const date = new Date(weekStart);
+                date.setDate(date.getDate() + i);
+                const dateStr = date.toISOString().split('T')[0];
+
+                await generateDay(i, dateStr, familyId, force);
+            }
+
+            // Done
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('forceBtn').disabled = false;
+            document.getElementById('resultsSection').classList.remove('hidden');
+
+            // Show results
+            showResults();
+        }
+
+        async function generateDay(index, date, familyId, force) {
+            const row = document.getElementById(`day-${index}`);
+            const progressBar = row.querySelector('.bg-blue-500');
+            const status = row.querySelector('.status');
+
+            // Start
+            status.textContent = 'Generiere...';
+            status.className = 'w-24 text-right text-sm status text-blue-600';
+            progressBar.style.width = '30%';
+
+            const startTime = Date.now();
+
+            try {
+                const url = `generate-day.php?date=${date}&family_id=${familyId}${force ? '&force=1' : ''}`;
+                const response = await fetch(url);
+                const data = await response.json();
+
+                const duration = ((Date.now() - startTime) / 1000).toFixed(1);
+
+                if (data.success) {
+                    progressBar.style.width = '100%';
+                    progressBar.className = 'h-full bg-green-500 transition-all duration-500';
+
+                    const cost = data.plan?.day_summary?.total_cost || 0;
+                    totalCost += cost;
+                    totalTime += parseFloat(data.duration || duration);
+
+                    if (data.cached) {
+                        status.textContent = `Cached`;
+                        status.className = 'w-24 text-right text-sm status text-purple-600';
+                    } else {
+                        status.textContent = `${data.duration}s - €${cost.toFixed(2)}`;
+                        status.className = 'w-24 text-right text-sm status text-green-600';
+                    }
+
+                    results.push({ date, data: data.plan, cached: data.cached });
+                } else {
+                    throw new Error(data.error || 'Unknown error');
+                }
+            } catch (error) {
+                progressBar.style.width = '100%';
+                progressBar.className = 'h-full bg-red-500 transition-all duration-500';
+                status.textContent = 'Fehler!';
+                status.className = 'w-24 text-right text-sm status text-red-600';
+                console.error(`Error for ${date}:`, error);
+                results.push({ date, error: error.message });
+            }
+
+            // Update summary
+            document.getElementById('daysCompleted').textContent = results.filter(r => !r.error).length;
+            document.getElementById('totalCost').textContent = `€${totalCost.toFixed(2)}`;
+            document.getElementById('totalTime').textContent = `${totalTime.toFixed(1)}s`;
+        }
+
+        function showResults() {
+            const container = document.getElementById('results');
+            container.innerHTML = '';
+
+            results.forEach((result, index) => {
+                const div = document.createElement('div');
+                div.className = 'border rounded-lg p-4';
+
+                if (result.error) {
+                    div.innerHTML = `
+                        <div class="font-semibold text-red-600">${dayNames[index]} - ${result.date}</div>
+                        <div class="text-red-500">Fehler: ${result.error}</div>
+                    `;
+                } else {
+                    const plan = result.data;
+                    const meals = plan.meals || {};
+
+                    div.innerHTML = `
+                        <div class="font-semibold mb-2">${dayNames[index]} - ${result.date} ${result.cached ? '<span class="text-purple-500 text-sm">(cached)</span>' : ''}</div>
+                        <div class="grid grid-cols-3 gap-4 text-sm">
+                            <div>
+                                <div class="font-medium text-orange-600">Frühstück</div>
+                                <div>${meals.breakfast?.name || '-'}</div>
+                            </div>
+                            <div>
+                                <div class="font-medium text-green-600">Mittagessen</div>
+                                <div>${meals.lunch?.name || '-'}</div>
+                            </div>
+                            <div>
+                                <div class="font-medium text-blue-600">Abendessen</div>
+                                <div>${meals.dinner?.name || '-'}</div>
+                            </div>
+                        </div>
+                        <div class="mt-2 text-sm text-gray-500">
+                            Kosten: €${(plan.day_summary?.total_cost || 0).toFixed(2)}
+                        </div>
+                    `;
+                }
+
+                container.appendChild(div);
+            });
+        }
+    </script>
+</body>
+</html>
