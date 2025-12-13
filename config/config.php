@@ -9,8 +9,8 @@
 return [
     // Application
     'app' => [
-        'name' => 'FamilyMeal',
-        'url' => 'https://yourdomain.com',
+        'name' => 'Super Family',
+        'url' => 'https://happymeal.keller-digital.com',
         'debug' => false,
         'timezone' => 'Europe/Berlin',
         'locale' => 'de_DE',
@@ -55,8 +55,8 @@ return [
         'encryption' => 'tls',
         'username' => '',
         'password' => '',
-        'from_email' => 'noreply@yourdomain.com',
-        'from_name' => 'FamilyMeal',
+        'from_email' => 'noreply@keller-digital.com',
+        'from_name' => 'Super Family',
     ],
 
     // Subscription Plans

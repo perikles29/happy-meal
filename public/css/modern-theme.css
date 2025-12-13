@@ -1,0 +1,1213 @@
+/**
+ * HappyMeal Modern Theme
+ * Glassmorphism + Dark/Light Mode
+ */
+
+/* ==========================================
+   CSS VARIABLES & THEMING
+   ========================================== */
+
+:root {
+    /* Light Mode (Default) */
+    --bg-primary: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+    --bg-secondary: rgba(255, 255, 255, 0.85);
+    --bg-card: rgba(255, 255, 255, 0.7);
+    --bg-card-hover: rgba(255, 255, 255, 0.85);
+    --bg-input: rgba(255, 255, 255, 0.9);
+    --bg-modal: rgba(255, 255, 255, 0.95);
+    --bg-nav: rgba(255, 255, 255, 0.8);
+
+    --text-primary: #1a1a2e;
+    --text-secondary: #4a4a68;
+    --text-muted: #6b7280;
+    --text-inverse: #ffffff;
+
+    --border-color: rgba(255, 255, 255, 0.3);
+    --border-light: rgba(255, 255, 255, 0.5);
+
+    --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.1);
+    --shadow-md: 0 8px 32px rgba(0, 0, 0, 0.1);
+    --shadow-lg: 0 15px 50px rgba(0, 0, 0, 0.15);
+    --shadow-glow: 0 0 40px rgba(102, 126, 234, 0.3);
+
+    --glass-blur: blur(20px);
+    --glass-blur-strong: blur(30px);
+
+    --accent-primary: #667eea;
+    --accent-secondary: #764ba2;
+    --accent-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --info: #3b82f6;
+
+    --radius-sm: 12px;
+    --radius-md: 16px;
+    --radius-lg: 24px;
+    --radius-xl: 32px;
+
+    --transition-fast: 0.15s ease;
+    --transition-normal: 0.3s ease;
+    --transition-slow: 0.5s ease;
+}
+
+/* Dark Mode */
+[data-theme="dark"] {
+    --bg-primary: linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 50%, #16213e 100%);
+    --bg-secondary: rgba(30, 30, 50, 0.85);
+    --bg-card: rgba(40, 40, 70, 0.6);
+    --bg-card-hover: rgba(50, 50, 80, 0.7);
+    --bg-input: rgba(40, 40, 70, 0.8);
+    --bg-modal: rgba(30, 30, 50, 0.95);
+    --bg-nav: rgba(20, 20, 40, 0.9);
+
+    --text-primary: #f0f0f5;
+    --text-secondary: #b0b0c0;
+    --text-muted: #808090;
+    --text-inverse: #1a1a2e;
+
+    --border-color: rgba(255, 255, 255, 0.1);
+    --border-light: rgba(255, 255, 255, 0.15);
+
+    --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 8px 32px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 15px 50px rgba(0, 0, 0, 0.5);
+    --shadow-glow: 0 0 40px rgba(102, 126, 234, 0.2);
+}
+
+/* ==========================================
+   BASE & BACKGROUND
+   ========================================== */
+
+html {
+    width: 100% !important;
+    max-width: 100vw !important;
+}
+
+body {
+    background: var(--bg-primary) !important;
+    background-attachment: fixed !important;
+    min-height: 100vh;
+    width: 100% !important;
+    max-width: 100vw !important;
+    color: var(--text-primary);
+    transition: background var(--transition-slow), color var(--transition-normal);
+    position: relative;
+}
+
+/* Animated background shapes */
+body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background:
+        radial-gradient(circle at 20% 80%, rgba(120, 119, 198, 0.3) 0%, transparent 50%),
+        radial-gradient(circle at 80% 20%, rgba(255, 119, 198, 0.2) 0%, transparent 50%),
+        radial-gradient(circle at 40% 40%, rgba(120, 200, 255, 0.2) 0%, transparent 40%);
+    animation: bgFloat 20s ease-in-out infinite;
+    z-index: -1;
+    pointer-events: none;
+}
+
+@keyframes bgFloat {
+    0%, 100% { transform: scale(1); }
+    33% { transform: scale(1.02); }
+    66% { transform: scale(0.98); }
+}
+
+/* ==========================================
+   GLASSMORPHISM COMPONENTS
+   ========================================== */
+
+/* Main container */
+#app > div:first-child {
+    background: transparent !important;
+}
+
+/* Glass Cards */
+.bg-white,
+.bg-gray-50 {
+    background: var(--bg-card) !important;
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--border-color) !important;
+    transition: all var(--transition-normal);
+}
+
+.bg-white:hover,
+.bg-gray-50:hover {
+    background: var(--bg-card-hover) !important;
+    border-color: var(--border-light) !important;
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+}
+
+/* Card shadows */
+.shadow-sm {
+    box-shadow: var(--shadow-sm) !important;
+}
+
+.shadow-md, .shadow {
+    box-shadow: var(--shadow-md) !important;
+}
+
+.shadow-lg {
+    box-shadow: var(--shadow-lg) !important;
+}
+
+/* Rounded corners upgrade */
+.rounded-xl {
+    border-radius: var(--radius-md) !important;
+}
+
+.rounded-2xl {
+    border-radius: var(--radius-lg) !important;
+}
+
+/* ==========================================
+   HEADER & NAVIGATION
+   ========================================== */
+
+header {
+    background: var(--bg-nav) !important;
+    backdrop-filter: var(--glass-blur-strong);
+    -webkit-backdrop-filter: var(--glass-blur-strong);
+    border-bottom: 1px solid var(--border-color) !important;
+    box-shadow: var(--shadow-sm);
+}
+
+/* Bottom Navigation */
+nav.fixed.bottom-0,
+nav[class*="fixed"][class*="bottom-0"] {
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: 80px !important;
+    background: var(--bg-nav) !important;
+    backdrop-filter: var(--glass-blur-strong);
+    -webkit-backdrop-filter: var(--glass-blur-strong);
+    border-top: 1px solid var(--border-color) !important;
+    box-shadow: 0 -5px 30px rgba(0, 0, 0, 0.1);
+    z-index: 9999 !important;
+    overflow: hidden !important;
+    overflow-y: hidden !important;
+    overflow-x: hidden !important;
+}
+
+nav.fixed.bottom-0 *,
+nav[class*="fixed"][class*="bottom-0"] * {
+    overflow: visible !important;
+}
+
+nav.fixed.bottom-0 button,
+nav[class*="fixed"][class*="bottom-0"] button {
+    color: var(--text-muted);
+    transition: all var(--transition-fast);
+    border-radius: var(--radius-sm);
+    margin: 4px;
+}
+
+nav.fixed.bottom-0 button:hover,
+nav[class*="fixed"][class*="bottom-0"] button:hover {
+    background: var(--bg-card);
+}
+
+nav.fixed.bottom-0 button.text-blue-600,
+nav.fixed.bottom-0 button[class*="text-blue"],
+nav[class*="fixed"][class*="bottom-0"] button.text-blue-600,
+nav[class*="fixed"][class*="bottom-0"] button[class*="text-blue"] {
+    color: var(--accent-primary) !important;
+    background: rgba(102, 126, 234, 0.1);
+}
+
+/* ==========================================
+   GRADIENT CARDS (Hero sections - main cards only)
+   ========================================== */
+
+/* Main hero cards - week overview, stats */
+.bg-gradient-to-br.from-blue-600,
+.bg-gradient-to-r.from-green-500,
+div[class*="bg-gradient-to-br"][class*="from-blue-600"],
+div[class*="bg-gradient-to-r"][class*="from-green-500"] {
+    background: var(--accent-gradient) !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    box-shadow: var(--shadow-glow);
+    position: relative;
+    overflow: hidden;
+}
+
+/* Shimmer effect only on main hero cards */
+.bg-gradient-to-br.from-blue-600::before,
+.bg-gradient-to-r.from-green-500::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 200%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+    animation: shimmer 3s infinite;
+}
+
+@keyframes shimmer {
+    0% { left: -100%; }
+    100% { left: 100%; }
+}
+
+/* ==========================================
+   MEAL PLAN DAY HEADERS
+   ========================================== */
+
+/* Day header rows - keep them light and readable */
+[class*="from-gray-50"][class*="to-gray-100"],
+.bg-gradient-to-r.from-gray-50 {
+    background: var(--bg-card) !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+/* Day name and date text in meal plan */
+.space-y-4 h3.font-bold,
+.space-y-4 .text-gray-800 {
+    color: var(--text-primary) !important;
+}
+
+.space-y-4 .text-gray-600,
+.space-y-4 .text-gray-500 {
+    color: var(--text-secondary) !important;
+}
+
+/* Meal plan card containers */
+.space-y-4 > div.rounded-xl.shadow-sm {
+    background: var(--bg-card) !important;
+    border: 1px solid var(--border-color) !important;
+    overflow: hidden;
+}
+
+/* Expand/collapse chevron icon */
+.space-y-4 .fa-chevron-down,
+.space-y-4 .fa-chevron-up {
+    color: var(--text-secondary) !important;
+}
+
+/* Price badges */
+.space-y-4 [class*="text-green-600"],
+.space-y-4 [class*="text-green-700"] {
+    color: var(--success) !important;
+}
+
+/* Meal items hover state */
+.space-y-4 [class*="hover:bg-gray-50"]:hover,
+.space-y-4 [class*="hover:bg-gray-100"]:hover,
+.space-y-4 div[class*="rounded-lg"]:hover,
+[class*="hover:bg-gray-50"]:hover,
+[class*="hover:bg-gray-100"]:hover {
+    background: var(--bg-card-hover) !important;
+    color: var(--text-primary) !important;
+}
+
+/* Meal type sections (Frühstück, Mittagessen, etc.) */
+.space-y-4 .border-l-4,
+.space-y-4 > div > div > div[class*="p-3"],
+.space-y-4 > div > div > div[class*="p-4"] {
+    background: var(--bg-card) !important;
+    color: var(--text-primary) !important;
+}
+
+.space-y-4 .border-l-4:hover,
+.space-y-4 > div > div > div[class*="p-3"]:hover,
+.space-y-4 > div > div > div[class*="p-4"]:hover {
+    background: var(--bg-card-hover) !important;
+}
+
+/* Meal item text */
+.space-y-4 .font-medium,
+.space-y-4 .font-semibold {
+    color: var(--text-primary) !important;
+}
+
+.space-y-4 .text-sm {
+    color: var(--text-secondary) !important;
+}
+
+/* ==========================================
+   BUTTONS
+   ========================================== */
+
+button, .btn,
+[type="submit"],
+[type="button"] {
+    transition: all var(--transition-fast);
+    position: relative;
+    overflow: hidden;
+}
+
+/* Primary buttons */
+.bg-blue-600,
+.bg-indigo-600,
+.bg-amber-600,
+.bg-green-600 {
+    background: var(--accent-gradient) !important;
+    border: none !important;
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+}
+
+.bg-blue-600:hover,
+.bg-indigo-600:hover,
+.bg-amber-600:hover,
+.bg-green-600:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+}
+
+.bg-blue-600:active,
+.bg-indigo-600:active {
+    transform: translateY(0);
+}
+
+/* Secondary/outline buttons */
+.border-gray-300,
+.border-dashed {
+    border-color: var(--border-color) !important;
+    background: var(--bg-card) !important;
+    color: var(--text-primary) !important;
+}
+
+.border-gray-300:hover,
+.border-dashed:hover {
+    background: var(--bg-card-hover) !important;
+    border-color: var(--accent-primary) !important;
+}
+
+/* ==========================================
+   FORM INPUTS
+   ========================================== */
+
+input, select, textarea {
+    background: var(--bg-input) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-primary) !important;
+    transition: all var(--transition-fast);
+}
+
+input:focus, select:focus, textarea:focus {
+    border-color: var(--accent-primary) !important;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2) !important;
+    outline: none !important;
+}
+
+input::placeholder, textarea::placeholder {
+    color: var(--text-muted) !important;
+}
+
+/* Checkboxes & Radio */
+input[type="checkbox"],
+input[type="radio"] {
+    accent-color: var(--accent-primary);
+}
+
+/* Range slider */
+input[type="range"] {
+    background: var(--bg-card) !important;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    background: var(--accent-gradient);
+    border: 2px solid white;
+    box-shadow: var(--shadow-sm);
+}
+
+/* ==========================================
+   MODALS
+   ========================================== */
+
+.fixed.inset-0.bg-black\/50 {
+    background: rgba(0, 0, 0, 0.6) !important;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.fixed.inset-0 > div:not(.bg-black\/50) {
+    background: var(--bg-modal) !important;
+    backdrop-filter: var(--glass-blur-strong);
+    -webkit-backdrop-filter: var(--glass-blur-strong);
+    border: 1px solid var(--border-color);
+    box-shadow: var(--shadow-lg);
+}
+
+/* Modal headers */
+.fixed.inset-0 .border-b {
+    border-color: var(--border-color) !important;
+    background: transparent !important;
+}
+
+/* ==========================================
+   TEXT COLORS
+   ========================================== */
+
+.text-gray-800, .text-gray-900 {
+    color: var(--text-primary) !important;
+}
+
+.text-gray-600, .text-gray-700 {
+    color: var(--text-secondary) !important;
+}
+
+.text-gray-400, .text-gray-500 {
+    color: var(--text-muted) !important;
+}
+
+/* Accent colors */
+.text-blue-600, .text-blue-500 {
+    color: var(--accent-primary) !important;
+}
+
+.text-indigo-600, .text-indigo-500 {
+    color: var(--accent-secondary) !important;
+}
+
+/* ==========================================
+   BADGES & PILLS
+   ========================================== */
+
+.bg-blue-100, .bg-indigo-100, .bg-purple-100 {
+    background: rgba(102, 126, 234, 0.2) !important;
+    color: var(--accent-primary) !important;
+}
+
+.bg-green-100 {
+    background: rgba(16, 185, 129, 0.2) !important;
+}
+
+.bg-red-100,
+.bg-red-50 {
+    background: rgba(239, 68, 68, 0.15) !important;
+    color: #dc2626 !important;
+}
+
+/* Logout button specific */
+button.bg-red-50,
+button[class*="bg-red-50"] {
+    background: rgba(239, 68, 68, 0.15) !important;
+    color: #dc2626 !important;
+}
+
+button.bg-red-50:hover,
+button[class*="bg-red-50"]:hover {
+    background: rgba(239, 68, 68, 0.25) !important;
+}
+
+.bg-yellow-100, .bg-amber-100, .bg-orange-100 {
+    background: rgba(245, 158, 11, 0.2) !important;
+}
+
+.bg-gray-100, .bg-gray-200 {
+    background: var(--bg-card) !important;
+}
+
+/* Back button - needs visible background in light mode */
+button.bg-gray-100.rounded-lg {
+    background: rgba(0, 0, 0, 0.06) !important;
+}
+button.bg-gray-100.rounded-lg:hover {
+    background: rgba(0, 0, 0, 0.1) !important;
+}
+[data-theme="dark"] button.bg-gray-100.rounded-lg {
+    background: rgba(255, 255, 255, 0.1) !important;
+}
+[data-theme="dark"] button.bg-gray-100.rounded-lg:hover {
+    background: rgba(255, 255, 255, 0.15) !important;
+}
+
+/* ==========================================
+   QUICK ACTION CARDS
+   ========================================== */
+
+main .grid button.bg-white,
+main .grid > button {
+    background: var(--bg-card) !important;
+    border: 1px solid var(--border-color);
+    transition: all var(--transition-normal);
+}
+
+main .grid button.bg-white:hover,
+main .grid > button:hover {
+    background: var(--bg-card-hover) !important;
+    transform: translateY(-4px) scale(1.02);
+    box-shadow: var(--shadow-md);
+    border-color: var(--accent-primary);
+}
+
+/* Icon circles */
+.bg-purple-100, .bg-orange-100, .bg-green-100,
+.bg-red-100, .bg-amber-100, .bg-blue-100 {
+    backdrop-filter: blur(10px);
+}
+
+/* ==========================================
+   TODO ITEMS
+   ========================================== */
+
+.space-y-2 > div[class*="bg-gray-50"] {
+    background: var(--bg-card) !important;
+    border: 1px solid var(--border-color);
+    transition: all var(--transition-fast);
+}
+
+.space-y-2 > div[class*="bg-gray-50"]:hover {
+    background: var(--bg-card-hover) !important;
+    transform: translateX(4px);
+}
+
+/* ==========================================
+   SCROLLBAR - SINGLE SCROLLBAR FIX
+   ========================================== */
+
+/* EVERYTHING gets no scrollbar by default */
+*, *::before, *::after {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+}
+
+*::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+
+/* ONLY html element scrolls the page */
+html {
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    height: 100% !important;
+    scrollbar-width: thin !important;
+    scrollbar-color: var(--border-color) transparent !important;
+}
+
+html::-webkit-scrollbar {
+    display: block !important;
+    width: 8px !important;
+}
+
+html::-webkit-scrollbar-track {
+    background: transparent !important;
+}
+
+html::-webkit-scrollbar-thumb {
+    background: var(--border-color) !important;
+    border-radius: 4px !important;
+}
+
+/* Body - NO scroll, just contain */
+body {
+    overflow: hidden !important;
+    height: auto !important;
+    min-height: 100% !important;
+}
+
+/* All divs - no scroll */
+div {
+    overflow: visible;
+}
+
+/* Bottom nav - fixed, no scroll, no scrollbar */
+nav.fixed,
+nav.fixed.bottom-0,
+.safe-bottom {
+    position: fixed !important;
+    bottom: 0 !important;
+    overflow: hidden !important;
+    height: auto !important;
+    max-height: 100px !important;
+}
+
+/* Modal content CAN scroll with thin scrollbar */
+.max-h-\[90vh\],
+.max-h-48,
+.flex-1.overflow-y-auto {
+    overflow-y: auto !important;
+    scrollbar-width: thin !important;
+}
+
+.max-h-\[90vh\]::-webkit-scrollbar,
+.max-h-48::-webkit-scrollbar,
+.flex-1.overflow-y-auto::-webkit-scrollbar {
+    display: block !important;
+    width: 4px !important;
+}
+
+.max-h-\[90vh\]::-webkit-scrollbar-thumb,
+.max-h-48::-webkit-scrollbar-thumb,
+.flex-1.overflow-y-auto::-webkit-scrollbar-thumb {
+    background: var(--border-color) !important;
+    border-radius: 2px !important;
+}
+
+/* Meal Detail Modal specific */
+.max-h-\[90vh\].flex.flex-col {
+    display: flex !important;
+    flex-direction: column !important;
+}
+
+.max-h-\[90vh\].flex.flex-col > .flex-shrink-0 {
+    flex-shrink: 0 !important;
+}
+
+.max-h-\[90vh\].flex.flex-col > .flex-1 {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+}
+
+/* ==========================================
+   THEME TOGGLE BUTTON
+   ========================================== */
+
+.theme-toggle {
+    position: relative;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--bg-card) !important;
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-primary) !important;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--transition-fast);
+    box-shadow: var(--shadow-sm);
+}
+
+.theme-toggle:hover {
+    transform: scale(1.1) rotate(15deg);
+    box-shadow: var(--shadow-md);
+    background: var(--bg-card-hover) !important;
+}
+
+.theme-toggle i {
+    font-size: 16px;
+    transition: transform var(--transition-normal);
+}
+
+[data-theme="dark"] .theme-toggle i.fa-moon {
+    display: none;
+}
+
+[data-theme="light"] .theme-toggle i.fa-sun,
+:root:not([data-theme="dark"]) .theme-toggle i.fa-sun {
+    display: none;
+}
+
+/* ==========================================
+   ANIMATIONS
+   ========================================== */
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.slide-enter {
+    animation: fadeInUp 0.4s ease-out;
+}
+
+/* Card entrance animation */
+main > div > div {
+    animation: fadeInUp 0.5s ease-out backwards;
+}
+
+main > div > div:nth-child(1) { animation-delay: 0.05s; }
+main > div > div:nth-child(2) { animation-delay: 0.1s; }
+main > div > div:nth-child(3) { animation-delay: 0.15s; }
+main > div > div:nth-child(4) { animation-delay: 0.2s; }
+main > div > div:nth-child(5) { animation-delay: 0.25s; }
+
+/* Pulse for notifications */
+@keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(102, 126, 234, 0.4); }
+    50% { box-shadow: 0 0 0 10px rgba(102, 126, 234, 0); }
+}
+
+.animate-pulse {
+    animation: pulse-glow 2s infinite;
+}
+
+/* ==========================================
+   RESPONSIVE ADJUSTMENTS
+   ========================================== */
+
+@media (max-width: 991px) {
+    html, body {
+        overflow-x: hidden !important;
+        max-width: 100vw !important;
+    }
+
+    /* Prevent any horizontal overflow */
+    #app, main, .min-h-screen {
+        max-width: 100vw !important;
+        overflow-x: hidden !important;
+    }
+
+    .theme-toggle {
+        width: 36px;
+        height: 36px;
+    }
+
+    .theme-toggle i {
+        font-size: 14px;
+    }
+}
+
+@media (max-width: 640px) {
+    :root {
+        --radius-md: 14px;
+        --radius-lg: 20px;
+    }
+
+    .theme-toggle {
+        width: 34px;
+        height: 34px;
+    }
+
+    /* Ensure cards don't overflow */
+    .bg-white, .bg-gray-50, .rounded-xl, .rounded-2xl {
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+    }
+}
+
+/* ==========================================
+   SPECIAL COMPONENTS
+   ========================================== */
+
+/* Profile avatars glow */
+.rounded-full[style*="background-color"] {
+    box-shadow: 0 0 15px currentColor;
+}
+
+/* Stats cards in gradient sections */
+.bg-white\/10, .bg-white\/20 {
+    background: rgba(255, 255, 255, 0.1) !important;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+/* Loading spinner */
+.fa-spinner {
+    color: var(--accent-primary);
+}
+
+/* Toast notifications */
+.fixed.top-4.right-4,
+.fixed.bottom-20 {
+    backdrop-filter: var(--glass-blur);
+}
+
+/* ==========================================
+   AUTH PAGES - LOGIN / REGISTER
+   ========================================== */
+
+.auth-background {
+    background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+    position: relative;
+    overflow: hidden;
+}
+
+/* Animated floating shapes */
+.auth-shapes {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.auth-shape {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(60px);
+    opacity: 0.5;
+    animation: authFloat 20s ease-in-out infinite;
+}
+
+.auth-shape-1 {
+    width: 400px;
+    height: 400px;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    top: -100px;
+    right: -100px;
+    animation-delay: 0s;
+}
+
+.auth-shape-2 {
+    width: 300px;
+    height: 300px;
+    background: linear-gradient(135deg, #f093fb, #f5576c);
+    bottom: -50px;
+    left: -50px;
+    animation-delay: -7s;
+}
+
+.auth-shape-3 {
+    width: 250px;
+    height: 250px;
+    background: linear-gradient(135deg, #4facfe, #00f2fe);
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    animation-delay: -14s;
+}
+
+@keyframes authFloat {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    25% { transform: translate(30px, -30px) scale(1.1); }
+    50% { transform: translate(-20px, 20px) scale(0.95); }
+    75% { transform: translate(20px, 30px) scale(1.05); }
+}
+
+/* Logo */
+.auth-logo-container {
+    display: flex;
+    justify-content: center;
+}
+
+.auth-logo-icon {
+    width: 80px;
+    height: 80px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    color: white;
+    box-shadow: 0 20px 40px rgba(102, 126, 234, 0.4);
+    animation: logoPulse 3s ease-in-out infinite;
+}
+
+@keyframes logoPulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 20px 40px rgba(102, 126, 234, 0.4); }
+    50% { transform: scale(1.05); box-shadow: 0 25px 50px rgba(102, 126, 234, 0.5); }
+}
+
+/* Loading card */
+.auth-loading-card {
+    text-align: center;
+    animation: fadeInUp 0.6s ease-out;
+}
+
+.auth-spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid rgba(255, 255, 255, 0.2);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin: 0 auto;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Hero section */
+.auth-hero {
+    animation: fadeInDown 0.8s ease-out;
+}
+
+@keyframes fadeInDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Auth Card */
+.auth-card {
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 24px;
+    padding: 32px;
+    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3);
+    animation: fadeInUp 0.8s ease-out 0.2s backwards;
+}
+
+.auth-title {
+    color: white;
+    text-align: center;
+}
+
+.auth-label {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.8);
+    margin-bottom: 8px;
+}
+
+/* Input wrapper with icon */
+.auth-input-wrapper {
+    position: relative;
+}
+
+.auth-input-icon {
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 14px;
+    pointer-events: none;
+}
+
+.auth-input {
+    width: 100%;
+    padding: 14px 16px 14px 44px;
+    background: rgba(255, 255, 255, 0.1) !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    border-radius: 12px;
+    color: white !important;
+    font-size: 15px;
+    transition: all 0.3s ease;
+}
+
+.auth-input::placeholder {
+    color: rgba(255, 255, 255, 0.4) !important;
+}
+
+.auth-input:focus {
+    outline: none;
+    border-color: #667eea !important;
+    background: rgba(255, 255, 255, 0.15) !important;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.3) !important;
+}
+
+.auth-input-error {
+    border-color: #ef4444 !important;
+}
+
+.auth-password-toggle {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: rgba(255, 255, 255, 0.5);
+    cursor: pointer;
+    padding: 4px;
+    transition: color 0.2s;
+}
+
+.auth-password-toggle:hover {
+    color: white;
+}
+
+/* Password requirements */
+.auth-password-requirements {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+.auth-req {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.4);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.auth-req i {
+    font-size: 10px;
+}
+
+.auth-req-met {
+    color: #10b981;
+}
+
+/* Buttons */
+.auth-button-primary {
+    width: 100%;
+    padding: 14px 24px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+}
+
+.auth-button-primary:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 15px 40px rgba(102, 126, 234, 0.5);
+}
+
+.auth-button-primary:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+.auth-button-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.auth-button-secondary {
+    width: 100%;
+    padding: 12px 24px;
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.auth-button-secondary:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.auth-button-secondary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Divider */
+.auth-divider {
+    display: flex;
+    align-items: center;
+    margin: 24px 0;
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 13px;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.auth-divider span {
+    padding: 0 16px;
+}
+
+/* Links and text */
+.auth-switch-text {
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 14px;
+}
+
+.auth-link {
+    color: #a78bfa;
+    font-weight: 600;
+    background: none;
+    border: none;
+    cursor: pointer;
+    transition: color 0.2s;
+}
+
+.auth-link:hover {
+    color: #c4b5fd;
+    text-decoration: underline;
+}
+
+.auth-text {
+    color: rgba(255, 255, 255, 0.7);
+    line-height: 1.6;
+}
+
+/* Error box */
+.auth-error-box {
+    background: rgba(239, 68, 68, 0.2);
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    color: #fca5a5;
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+}
+
+.auth-error-text {
+    color: #fca5a5;
+    font-size: 12px;
+    margin-top: 6px;
+}
+
+/* Icon circles */
+.auth-icon-circle {
+    width: 100px;
+    height: 100px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto;
+    color: white;
+    border: 2px solid rgba(255, 255, 255, 0.2);
+}
+
+.auth-icon-success {
+    background: rgba(16, 185, 129, 0.2);
+    border-color: rgba(16, 185, 129, 0.4);
+    color: #10b981;
+}
+
+/* Mobile adjustments */
+@media (max-width: 480px) {
+    .auth-card {
+        padding: 24px 20px;
+        border-radius: 20px;
+    }
+
+    .auth-logo-icon {
+        width: 70px;
+        height: 70px;
+        font-size: 32px;
+    }
+
+    .auth-shape-1 {
+        width: 250px;
+        height: 250px;
+    }
+
+    .auth-shape-2 {
+        width: 200px;
+        height: 200px;
+    }
+
+    .auth-shape-3 {
+        width: 150px;
+        height: 150px;
+    }
+
+    .auth-password-requirements {
+        grid-template-columns: 1fr;
+    }
+}

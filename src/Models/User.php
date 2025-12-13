@@ -125,4 +125,41 @@ class User extends BaseModel
     {
         return $this->findAllBy(['family_id' => $familyId]);
     }
+
+    /**
+     * Create a pre-verified user (for family profiles created by admin)
+     * These users can login immediately without email verification
+     */
+    public function createVerifiedUser(int $familyId, string $email, string $password, string $role = 'member'): int
+    {
+        return $this->create([
+            'family_id' => $familyId,
+            'email' => strtolower($email),
+            'password_hash' => password_hash($password, PASSWORD_ARGON2ID),
+            'role' => $role,
+            'is_active' => 1,
+            'email_verified_at' => date('Y-m-d H:i:s'), // Pre-verified!
+            'verification_token' => null,
+        ]);
+    }
+
+    /**
+     * Update user password
+     */
+    public function updatePassword(int $userId, string $newPassword): bool
+    {
+        return $this->update($userId, [
+            'password_hash' => password_hash($newPassword, PASSWORD_ARGON2ID),
+        ]);
+    }
+
+    /**
+     * Update user email
+     */
+    public function updateEmail(int $userId, string $newEmail): bool
+    {
+        return $this->update($userId, [
+            'email' => strtolower($newEmail),
+        ]);
+    }
 }

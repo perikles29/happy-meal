@@ -446,13 +446,19 @@ class MealPlanController
         .meal { background: #f3f4f6; padding: 15px; border-radius: 8px; margin: 10px 0; }
         .meal-name { font-weight: bold; font-size: 1.1em; color: #1f2937; }
         .meal-info { font-size: 0.9em; color: #6b7280; margin-top: 5px; }
-        .price { color: #059669; font-weight: bold; }
+        .price { color: #059679; font-weight: bold; }
         .summary { background: #dbeafe; padding: 15px; border-radius: 8px; margin-top: 20px; }
         .footer { margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb; font-size: 0.85em; color: #9ca3af; }
+        .logo-header { text-align: center; margin-bottom: 20px; }
+        .logo-header img { width: 64px; height: 64px; border-radius: 12px; }
+        .logo-header h1 { margin: 10px 0 0 0; }
     </style>
 </head>
 <body>
-    <h1>🍽️ Dein Wochenplan</h1>
+    <div class="logo-header">
+        <img src="https://happymeal.keller-digital.com/icons/icon-128x128.png" alt="Super Family">
+        <h1>Dein Wochenplan</h1>
+    </div>
     <p>Hallo {$userName}!</p>
     <p>Hier ist dein Wochenplan:</p>
 
@@ -498,7 +504,7 @@ MEAL;
         $html .= <<<HTML
     <div class="footer">
         <p>Guten Appetit! 🍴</p>
-        <p>Diese E-Mail wurde von FamilyMeal generiert.</p>
+        <p>Diese E-Mail wurde von Super Family generiert.</p>
     </div>
 </body>
 </html>
@@ -536,10 +542,16 @@ HTML;
         .amount { color: #6b7280; }
         .footer { margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb; font-size: 0.85em; color: #9ca3af; }
         .checkbox { width: 20px; }
+        .logo-header { text-align: center; margin-bottom: 20px; }
+        .logo-header img { width: 64px; height: 64px; border-radius: 12px; }
+        .logo-header h1 { margin: 10px 0 0 0; }
     </style>
 </head>
 <body>
-    <h1>🛒 Einkaufsliste</h1>
+    <div class="logo-header">
+        <img src="https://happymeal.keller-digital.com/icons/icon-128x128.png" alt="Super Family">
+        <h1>Einkaufsliste</h1>
+    </div>
     <p>Hallo {$userName}!</p>
     <p>Hier ist deine Einkaufsliste für die Woche:</p>
 
@@ -580,7 +592,7 @@ ROW;
 
     <div class="footer">
         <p>Viel Spaß beim Einkaufen! 🛍️</p>
-        <p>Diese E-Mail wurde von FamilyMeal generiert.</p>
+        <p>Diese E-Mail wurde von Super Family generiert.</p>
     </div>
 </body>
 </html>
@@ -615,6 +627,134 @@ HTML;
         ]);
 
         return $this->json($response, ['success' => true, 'message' => 'Bewertung gespeichert']);
+    }
+
+    /**
+     * Generate a recipe from leftover ingredients
+     */
+    public function generateFromLeftovers(Request $request, Response $response): Response
+    {
+        $familyId = $request->getAttribute('family_id');
+        $data = $request->getParsedBody();
+
+        $ingredients = $data['ingredients'] ?? [];
+        $profiles = $data['profiles'] ?? [];
+
+        if (count($ingredients) < 2) {
+            return $this->json($response, [
+                'success' => false,
+                'error' => 'Mindestens 2 Zutaten erforderlich'
+            ], 400);
+        }
+
+        try {
+            // Build prompt for AI
+            $ingredientList = array_map(function($i) {
+                $exp = !empty($i['expires_soon']) ? ' (BALD ABLAUFEND!)' : '';
+                return "{$i['name']} ({$i['quantity']}{$i['unit']}){$exp}";
+            }, $ingredients);
+
+            $profileInfo = '';
+            if (!empty($profiles)) {
+                $profileInfo = "\n\nFamilienmitglieder: " . implode(', ', array_map(function($p) {
+                    return "{$p['name']} ({$p['tdee']} kcal/Tag)";
+                }, $profiles));
+            }
+
+            $systemPrompt = "Du bist ein kreativer Koch-Assistent. Erstelle ein leckeres, praktisches Rezept aus den vorhandenen Zutaten. " .
+                "Priorisiere Zutaten die bald ablaufen. Das Rezept soll einfach zuzubereiten sein und die Familie satt machen.";
+
+            $userPrompt = "Erstelle ein Rezept aus diesen Zutaten:\n" . implode("\n", $ingredientList) . $profileInfo .
+                "\n\nAntworte NUR mit einem JSON-Objekt in diesem Format:\n" .
+                '{"name": "Rezeptname", "description": "Kurze Beschreibung", "meal_type": "lunch|dinner", ' .
+                '"prep_time_min": 15, "cook_time_min": 20, "servings": 4, "calories_per_serving": 400, ' .
+                '"ingredients_used": ["Zutat1", "Zutat2"], "instructions": ["Schritt 1", "Schritt 2"]}';
+
+            // Call OpenAI API
+            $apiKey = $this->config['openai']['api_key'] ?? null;
+            if (!$apiKey) {
+                return $this->json($response, ['success' => false, 'error' => 'AI nicht konfiguriert'], 500);
+            }
+
+            $ch = curl_init('https://api.openai.com/v1/chat/completions');
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_HTTPHEADER => [
+                    'Content-Type: application/json',
+                    'Authorization: Bearer ' . $apiKey,
+                ],
+                CURLOPT_POSTFIELDS => json_encode([
+                    'model' => $this->config['openai']['model'] ?? 'gpt-4o-mini',
+                    'messages' => [
+                        ['role' => 'system', 'content' => $systemPrompt],
+                        ['role' => 'user', 'content' => $userPrompt],
+                    ],
+                    'temperature' => 0.7,
+                    'max_tokens' => 1000,
+                ]),
+            ]);
+
+            $result = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+
+            if ($httpCode !== 200) {
+                return $this->json($response, ['success' => false, 'error' => 'AI-Anfrage fehlgeschlagen'], 500);
+            }
+
+            $aiResponse = json_decode($result, true);
+            $content = $aiResponse['choices'][0]['message']['content'] ?? '';
+
+            // Extract JSON from response
+            if (preg_match('/\{[\s\S]*\}/', $content, $matches)) {
+                $recipe = json_decode($matches[0], true);
+
+                if ($recipe && !empty($recipe['name'])) {
+                    // Save recipe to database (owned by family)
+                    $stmt = $this->db->prepare("
+                        INSERT INTO recipes (
+                            family_id, name, name_de, description_de, meal_type,
+                            prep_time_min, cook_time_min, total_time_min,
+                            calories_per_serving, base_servings, is_active, is_approved
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1)
+                    ");
+
+                    $prepTime = $recipe['prep_time_min'] ?? 15;
+                    $cookTime = $recipe['cook_time_min'] ?? 20;
+
+                    $stmt->execute([
+                        $familyId,
+                        $recipe['name'],
+                        $recipe['name'],
+                        $recipe['description'] ?? '',
+                        $recipe['meal_type'] ?? 'dinner',
+                        $prepTime,
+                        $cookTime,
+                        $prepTime + $cookTime,
+                        $recipe['calories_per_serving'] ?? 0,
+                        $recipe['servings'] ?? 4,
+                    ]);
+
+                    $recipeId = (int) $this->db->lastInsertId();
+                    $recipe['id'] = $recipeId;
+
+                    return $this->json($response, [
+                        'success' => true,
+                        'recipe' => $recipe,
+                        'message' => 'Rezept erstellt: ' . $recipe['name']
+                    ]);
+                }
+            }
+
+            return $this->json($response, ['success' => false, 'error' => 'Konnte kein Rezept generieren'], 500);
+
+        } catch (\Exception $e) {
+            return $this->json($response, [
+                'success' => false,
+                'error' => 'Fehler: ' . $e->getMessage()
+            ], 500);
+        }
     }
 
     private function json(Response $response, array $data, int $status = 200): Response

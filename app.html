@@ -3,13 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#2563eb">
+    <meta name="theme-color" content="#667eea">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>FamilyMeal - Dein Familien-Essensplaner</title>
+    <meta name="apple-mobile-web-app-title" content="Super Family">
+    <title>Super Family</title>
+
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/manifest.json">
 
     <!-- Favicon -->
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍽️</text></svg>">
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-96x96.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/icons/icon-72x72.png">
+    <link rel="apple-touch-icon" href="/icons/icon-192x192.png">
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -20,6 +26,9 @@
 
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+    <!-- Modern Theme (Glassmorphism + Dark/Light Mode) -->
+    <link rel="stylesheet" href="/public/css/modern-theme.css">
 
     <style>
         [x-cloak] { display: none !important; }
@@ -37,208 +46,262 @@
             transform: scale(0.98);
         }
 
-        /* Custom scrollbar */
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        /* Custom scrollbar - moved to modern-theme.css */
 
-        /* Safe area padding for iOS */
-        .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 16px); }
+        /* Safe area padding for iOS - but NO scroll on nav */
+        .safe-bottom {
+            padding-bottom: env(safe-area-inset-bottom, 16px);
+            overflow: hidden !important;
+        }
     </style>
 </head>
 <body class="bg-gray-50 min-h-screen" x-data="app()" x-init="init()">
 
 <!-- Loading Screen -->
-<div x-show="loading" x-cloak class="fixed inset-0 bg-white z-50 flex items-center justify-center">
-    <div class="text-center">
-        <div class="text-6xl mb-4">🍽️</div>
-        <div class="text-xl font-semibold text-gray-700">FamilyMeal</div>
-        <div class="mt-4">
-            <i class="fas fa-spinner fa-spin text-blue-600 text-2xl"></i>
+<div x-show="loading" x-cloak class="fixed inset-0 z-50 flex items-center justify-center auth-background">
+    <div class="auth-loading-card">
+        <div class="auth-logo-container">
+            <div class="auth-logo-icon">
+                <i class="fas fa-utensils"></i>
+            </div>
         </div>
+        <div class="text-2xl font-bold text-white mb-2">Super Family</div>
+        <div class="text-white/70 text-sm mb-6">Wird geladen...</div>
+        <div class="auth-spinner"></div>
     </div>
 </div>
 
 <!-- Auth Screen -->
-<div x-show="!user && !loading" x-cloak class="min-h-screen flex flex-col">
-    <!-- Header -->
-    <div class="bg-gradient-to-br from-blue-600 to-blue-700 text-white p-8 text-center">
-        <div class="text-5xl mb-4">🍽️</div>
-        <h1 class="text-3xl font-bold">FamilyMeal</h1>
-        <p class="mt-2 text-blue-100">Intelligente Essensplanung für die ganze Familie</p>
+<div x-show="!user && !loading" x-cloak class="min-h-screen auth-background">
+    <!-- Floating shapes for visual interest -->
+    <div class="auth-shapes">
+        <div class="auth-shape auth-shape-1"></div>
+        <div class="auth-shape auth-shape-2"></div>
+        <div class="auth-shape auth-shape-3"></div>
     </div>
 
-    <!-- Auth Forms -->
-    <div class="flex-1 p-6 max-w-md mx-auto w-full">
-        <!-- Login Form -->
-        <div x-show="authMode === 'login'" class="slide-enter">
-            <h2 class="text-xl font-semibold mb-6">Anmelden</h2>
-
-            <form @submit.prevent="login()">
-                <div class="mb-4">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">E-Mail</label>
-                    <input type="email" x-model="authForm.email" required
-                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+    <div class="min-h-screen flex flex-col items-center justify-center p-4 relative z-10">
+        <!-- Logo Section -->
+        <div class="text-center mb-8 auth-hero">
+            <div class="auth-logo-container mb-4">
+                <div class="auth-logo-icon">
+                    <i class="fas fa-utensils"></i>
                 </div>
-                <div class="mb-6">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Passwort</label>
-                    <input type="password" x-model="authForm.password" required
-                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                </div>
-
-                <button type="submit" :disabled="authLoading"
-                        class="w-full bg-blue-600 text-white py-3 rounded-xl font-semibold hover:bg-blue-700 transition disabled:opacity-50">
-                    <span x-show="!authLoading">Anmelden</span>
-                    <span x-show="authLoading"><i class="fas fa-spinner fa-spin"></i></span>
-                </button>
-            </form>
-
-            <p class="mt-6 text-center text-gray-600">
-                Noch kein Konto?
-                <button @click="authMode = 'register'" class="text-blue-600 font-semibold">Registrieren</button>
-            </p>
+            </div>
+            <h1 class="text-4xl font-bold text-white mb-2">Super Family</h1>
         </div>
 
-        <!-- Register Form -->
-        <div x-show="authMode === 'register'" class="slide-enter">
-            <h2 class="text-xl font-semibold mb-6">Registrieren</h2>
-
-            <form @submit.prevent="register()">
-                <div class="mb-4">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Familienname</label>
-                    <input type="text" x-model="authForm.family_name" required
-                           placeholder="z.B. Familie Müller"
-                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                </div>
-                <div class="mb-4">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Dein Name</label>
-                    <input type="text" x-model="authForm.display_name" required
-                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                </div>
-                <div class="mb-4">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">E-Mail</label>
-                    <input type="email" x-model="authForm.email" required
-                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                </div>
-                <div class="mb-4">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Passwort</label>
-                    <div class="relative">
-                        <input :type="showPassword ? 'text' : 'password'" x-model="authForm.password" required
-                               @input="checkPasswordStrength()"
-                               class="w-full px-4 py-3 pr-12 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                        <button type="button" @click="showPassword = !showPassword"
-                                class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                            <i :class="showPassword ? 'fas fa-eye-slash' : 'fas fa-eye'"></i>
-                        </button>
-                    </div>
-
-                    <!-- Password Strength Meter -->
-                    <div class="mt-2" x-show="authForm.password.length > 0">
-                        <div class="flex gap-1 mb-1">
-                            <div class="h-1.5 flex-1 rounded-full transition-colors"
-                                 :class="passwordStrength.score >= 1 ? passwordStrength.color : 'bg-gray-200'"></div>
-                            <div class="h-1.5 flex-1 rounded-full transition-colors"
-                                 :class="passwordStrength.score >= 2 ? passwordStrength.color : 'bg-gray-200'"></div>
-                            <div class="h-1.5 flex-1 rounded-full transition-colors"
-                                 :class="passwordStrength.score >= 3 ? passwordStrength.color : 'bg-gray-200'"></div>
-                            <div class="h-1.5 flex-1 rounded-full transition-colors"
-                                 :class="passwordStrength.score >= 4 ? passwordStrength.color : 'bg-gray-200'"></div>
+        <!-- Auth Card -->
+        <div class="auth-card w-full max-w-md">
+            <!-- Login Form -->
+            <div x-show="authMode === 'login'" class="slide-enter">
+                
+                <form @submit.prevent="login()">
+                    <div class="mb-4">
+                        <label class="auth-label">E-Mail</label>
+                        <div class="auth-input-wrapper">
+                            <i class="fas fa-envelope auth-input-icon"></i>
+                            <input type="email" x-model="authForm.email" required
+                                   placeholder="deine@email.de"
+                                   class="auth-input">
                         </div>
-                        <p class="text-xs" :class="passwordStrength.textColor" x-text="passwordStrength.label"></p>
+                    </div>
+                    <div class="mb-6">
+                        <label class="auth-label">Passwort</label>
+                        <div class="auth-input-wrapper">
+                            <i class="fas fa-lock auth-input-icon"></i>
+                            <input type="password" x-model="authForm.password" required
+                                   placeholder="Dein Passwort"
+                                   class="auth-input">
+                        </div>
                     </div>
 
-                    <!-- Password Requirements -->
-                    <div class="mt-2 space-y-1">
-                        <p class="text-xs" :class="authForm.password.length >= 8 ? 'text-green-600' : 'text-gray-400'">
-                            <i :class="authForm.password.length >= 8 ? 'fas fa-check' : 'fas fa-circle'" class="mr-1 text-[8px]"></i>
-                            Mindestens 8 Zeichen
-                        </p>
-                        <p class="text-xs" :class="/[a-z]/.test(authForm.password) ? 'text-green-600' : 'text-gray-400'">
-                            <i :class="/[a-z]/.test(authForm.password) ? 'fas fa-check' : 'fas fa-circle'" class="mr-1 text-[8px]"></i>
-                            Kleinbuchstaben (a-z)
-                        </p>
-                        <p class="text-xs" :class="/[A-Z]/.test(authForm.password) ? 'text-green-600' : 'text-gray-400'">
-                            <i :class="/[A-Z]/.test(authForm.password) ? 'fas fa-check' : 'fas fa-circle'" class="mr-1 text-[8px]"></i>
-                            Großbuchstaben (A-Z)
-                        </p>
-                        <p class="text-xs" :class="/[0-9]/.test(authForm.password) ? 'text-green-600' : 'text-gray-400'">
-                            <i :class="/[0-9]/.test(authForm.password) ? 'fas fa-check' : 'fas fa-circle'" class="mr-1 text-[8px]"></i>
-                            Zahlen (0-9)
-                        </p>
-                        <p class="text-xs" :class="/[^a-zA-Z0-9]/.test(authForm.password) ? 'text-green-600' : 'text-gray-400'">
-                            <i :class="/[^a-zA-Z0-9]/.test(authForm.password) ? 'fas fa-check' : 'fas fa-circle'" class="mr-1 text-[8px]"></i>
-                            Sonderzeichen (optional, aber empfohlen)
+                    <button type="submit" :disabled="authLoading" class="auth-button-primary">
+                        <span x-show="!authLoading">
+                            <i class="fas fa-sign-in-alt mr-2"></i>Anmelden
+                        </span>
+                        <span x-show="authLoading"><i class="fas fa-spinner fa-spin"></i></span>
+                    </button>
+                </form>
+
+                <div class="auth-divider">
+                    <span>oder</span>
+                </div>
+
+                <p class="text-center auth-switch-text">
+                    Noch kein Konto?
+                    <button @click="authMode = 'register'" class="auth-link">Jetzt registrieren</button>
+                </p>
+            </div>
+
+            <!-- Register Form -->
+            <div x-show="authMode === 'register'" class="slide-enter">
+                <h2 class="text-2xl font-bold mb-6 auth-title">Konto erstellen</h2>
+
+                <form @submit.prevent="register()">
+                    <div class="mb-4">
+                        <label class="auth-label">Familienname</label>
+                        <div class="auth-input-wrapper">
+                            <i class="fas fa-home auth-input-icon"></i>
+                            <input type="text" x-model="authForm.family_name" required
+                                   placeholder="z.B. Familie Müller"
+                                   class="auth-input">
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="auth-label">Dein Name</label>
+                        <div class="auth-input-wrapper">
+                            <i class="fas fa-user auth-input-icon"></i>
+                            <input type="text" x-model="authForm.display_name" required
+                                   placeholder="Wie heißt du?"
+                                   class="auth-input">
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="auth-label">E-Mail</label>
+                        <div class="auth-input-wrapper">
+                            <i class="fas fa-envelope auth-input-icon"></i>
+                            <input type="email" x-model="authForm.email" required
+                                   placeholder="deine@email.de"
+                                   class="auth-input">
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="auth-label">Passwort</label>
+                        <div class="auth-input-wrapper">
+                            <i class="fas fa-lock auth-input-icon"></i>
+                            <input :type="showPassword ? 'text' : 'password'" x-model="authForm.password" required
+                                   @input="checkPasswordStrength()"
+                                   placeholder="Sicheres Passwort"
+                                   class="auth-input pr-12">
+                            <button type="button" @click="showPassword = !showPassword"
+                                    class="auth-password-toggle">
+                                <i :class="showPassword ? 'fas fa-eye-slash' : 'fas fa-eye'"></i>
+                            </button>
+                        </div>
+
+                        <!-- Password Strength Meter -->
+                        <div class="mt-3" x-show="authForm.password.length > 0">
+                            <div class="flex gap-1 mb-2">
+                                <div class="h-1.5 flex-1 rounded-full transition-colors"
+                                     :class="passwordStrength.score >= 1 ? passwordStrength.color : 'bg-white/20'"></div>
+                                <div class="h-1.5 flex-1 rounded-full transition-colors"
+                                     :class="passwordStrength.score >= 2 ? passwordStrength.color : 'bg-white/20'"></div>
+                                <div class="h-1.5 flex-1 rounded-full transition-colors"
+                                     :class="passwordStrength.score >= 3 ? passwordStrength.color : 'bg-white/20'"></div>
+                                <div class="h-1.5 flex-1 rounded-full transition-colors"
+                                     :class="passwordStrength.score >= 4 ? passwordStrength.color : 'bg-white/20'"></div>
+                            </div>
+                            <p class="text-xs font-medium" :class="passwordStrength.textColor" x-text="passwordStrength.label"></p>
+                        </div>
+
+                        <!-- Password Requirements -->
+                        <div class="mt-3 auth-password-requirements">
+                            <p class="auth-req" :class="authForm.password.length >= 8 ? 'auth-req-met' : ''">
+                                <i :class="authForm.password.length >= 8 ? 'fas fa-check-circle' : 'far fa-circle'"></i>
+                                Mindestens 8 Zeichen
+                            </p>
+                            <p class="auth-req" :class="/[a-z]/.test(authForm.password) ? 'auth-req-met' : ''">
+                                <i :class="/[a-z]/.test(authForm.password) ? 'fas fa-check-circle' : 'far fa-circle'"></i>
+                                Kleinbuchstaben (a-z)
+                            </p>
+                            <p class="auth-req" :class="/[A-Z]/.test(authForm.password) ? 'auth-req-met' : ''">
+                                <i :class="/[A-Z]/.test(authForm.password) ? 'fas fa-check-circle' : 'far fa-circle'"></i>
+                                Großbuchstaben (A-Z)
+                            </p>
+                            <p class="auth-req" :class="/[0-9]/.test(authForm.password) ? 'auth-req-met' : ''">
+                                <i :class="/[0-9]/.test(authForm.password) ? 'fas fa-check-circle' : 'far fa-circle'"></i>
+                                Zahlen (0-9)
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="mb-6">
+                        <label class="auth-label">Passwort bestätigen</label>
+                        <div class="auth-input-wrapper">
+                            <i class="fas fa-lock auth-input-icon"></i>
+                            <input :type="showPassword ? 'text' : 'password'" x-model="authForm.password_confirm" required
+                                   placeholder="Passwort wiederholen"
+                                   class="auth-input"
+                                   :class="authForm.password_confirm && authForm.password !== authForm.password_confirm ? 'auth-input-error' : ''">
+                        </div>
+                        <p x-show="authForm.password_confirm && authForm.password !== authForm.password_confirm"
+                           class="auth-error-text">
+                            <i class="fas fa-exclamation-circle mr-1"></i>Passwörter stimmen nicht überein
                         </p>
                     </div>
+
+                    <button type="submit" :disabled="authLoading || !isPasswordValid()" class="auth-button-primary">
+                        <span x-show="!authLoading">
+                            <i class="fas fa-rocket mr-2"></i>Kostenlos starten
+                        </span>
+                        <span x-show="authLoading"><i class="fas fa-spinner fa-spin"></i></span>
+                    </button>
+                </form>
+
+                <div class="auth-divider">
+                    <span>oder</span>
                 </div>
 
-                <div class="mb-6">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Passwort bestätigen</label>
-                    <input :type="showPassword ? 'text' : 'password'" x-model="authForm.password_confirm" required
-                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                           :class="authForm.password_confirm && authForm.password !== authForm.password_confirm ? 'border-red-500' : ''">
-                    <p x-show="authForm.password_confirm && authForm.password !== authForm.password_confirm"
-                       class="text-xs text-red-500 mt-1">
-                        <i class="fas fa-exclamation-circle mr-1"></i>Passwörter stimmen nicht überein
-                    </p>
-                </div>
+                <p class="text-center auth-switch-text">
+                    Bereits registriert?
+                    <button @click="authMode = 'login'" class="auth-link">Anmelden</button>
+                </p>
+            </div>
 
-                <button type="submit" :disabled="authLoading || !isPasswordValid()"
-                        class="w-full bg-blue-600 text-white py-3 rounded-xl font-semibold hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed">
-                    <span x-show="!authLoading">Kostenlos starten</span>
-                    <span x-show="authLoading"><i class="fas fa-spinner fa-spin"></i></span>
+            <!-- Email Verification Pending -->
+            <div x-show="authMode === 'verify-pending'" class="slide-enter text-center">
+                <div class="auth-icon-circle mb-6">
+                    <i class="fas fa-envelope text-4xl"></i>
+                </div>
+                <h2 class="text-2xl font-bold mb-3 auth-title">Bestätige deine E-Mail</h2>
+                <p class="auth-text mb-6">
+                    Wir haben dir eine E-Mail an<br>
+                    <strong class="text-white" x-text="authForm.email"></strong><br>
+                    gesendet.
+                </p>
+
+                <button @click="resendVerification()" :disabled="resendCooldown > 0"
+                        class="auth-button-secondary mb-4">
+                    <span x-show="resendCooldown === 0">
+                        <i class="fas fa-redo mr-2"></i>E-Mail erneut senden
+                    </span>
+                    <span x-show="resendCooldown > 0">
+                        Erneut senden in <span x-text="resendCooldown"></span>s
+                    </span>
                 </button>
-            </form>
 
-            <p class="mt-6 text-center text-gray-600">
-                Bereits registriert?
-                <button @click="authMode = 'login'" class="text-blue-600 font-semibold">Anmelden</button>
-            </p>
+                <p class="auth-switch-text">
+                    <button @click="authMode = 'login'" class="auth-link">Zur Anmeldung</button>
+                </p>
+            </div>
+
+            <!-- Email Verification Success -->
+            <div x-show="authMode === 'verify-success'" class="slide-enter text-center">
+                <div class="auth-icon-circle auth-icon-success mb-6">
+                    <i class="fas fa-check text-4xl"></i>
+                </div>
+                <h2 class="text-2xl font-bold mb-3 text-green-400">E-Mail bestätigt!</h2>
+                <p class="auth-text mb-6">
+                    Dein Account wurde erfolgreich aktiviert.<br>
+                    Du kannst dich jetzt anmelden.
+                </p>
+
+                <button @click="authMode = 'login'" class="auth-button-primary">
+                    <i class="fas fa-sign-in-alt mr-2"></i>Jetzt anmelden
+                </button>
+            </div>
+
+            <!-- Error Message -->
+            <div x-show="authError" x-cloak class="auth-error-box mt-4">
+                <i class="fas fa-exclamation-triangle mr-2"></i>
+                <span x-text="authError"></span>
+            </div>
         </div>
 
-        <!-- Email Verification Pending -->
-        <div x-show="authMode === 'verify-pending'" class="slide-enter text-center">
-            <div class="text-6xl mb-4">📧</div>
-            <h2 class="text-xl font-semibold mb-2">Bestätige deine E-Mail</h2>
-            <p class="text-gray-600 mb-6">
-                Wir haben dir eine E-Mail an<br>
-                <strong x-text="authForm.email"></strong><br>
-                gesendet. Klicke auf den Link in der E-Mail, um deinen Account zu aktivieren.
-            </p>
-
-            <button @click="resendVerification()" :disabled="resendCooldown > 0"
-                    class="text-blue-600 font-semibold disabled:text-gray-400">
-                <span x-show="resendCooldown === 0">
-                    <i class="fas fa-redo mr-1"></i>E-Mail erneut senden
-                </span>
-                <span x-show="resendCooldown > 0">
-                    Erneut senden in <span x-text="resendCooldown"></span>s
-                </span>
-            </button>
-
-            <p class="mt-6 text-gray-600">
-                <button @click="authMode = 'login'" class="text-blue-600 font-semibold">Zur Anmeldung</button>
-            </p>
-        </div>
-
-        <!-- Email Verification Success -->
-        <div x-show="authMode === 'verify-success'" class="slide-enter text-center">
-            <div class="text-6xl mb-4">✅</div>
-            <h2 class="text-xl font-semibold mb-2 text-green-600">E-Mail bestätigt!</h2>
-            <p class="text-gray-600 mb-6">
-                Dein Account wurde erfolgreich aktiviert.<br>
-                Du kannst dich jetzt anmelden.
-            </p>
-
-            <button @click="authMode = 'login'"
-                    class="w-full bg-blue-600 text-white py-3 rounded-xl font-semibold hover:bg-blue-700 transition">
-                <i class="fas fa-sign-in-alt mr-2"></i>Jetzt anmelden
-            </button>
-        </div>
-
-        <!-- Error Message -->
-        <div x-show="authError" x-cloak class="mt-4 p-4 bg-red-50 text-red-700 rounded-xl text-sm">
-            <i class="fas fa-exclamation-circle mr-2"></i>
-            <span x-text="authError"></span>
+        <!-- Footer -->
+        <div class="mt-8 text-center text-white/50 text-sm">
+            <p>Made with <i class="fas fa-heart text-red-400"></i> for families</p>
         </div>
     </div>
 </div>
@@ -249,13 +312,34 @@
     <!-- Header -->
     <header class="bg-white shadow-sm sticky top-0 z-40">
         <div class="px-4 py-3 flex items-center justify-between">
-            <div>
-                <h1 class="font-bold text-lg text-gray-800" x-text="user?.family_name || 'FamilyMeal'"></h1>
-                <p class="text-xs text-gray-500" x-text="getGreeting()"></p>
+            <div class="flex items-center gap-3">
+                <!-- App Icon -->
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-md">
+                    <i class="fas fa-utensils text-white text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg text-gray-800">
+                        <span x-text="user?.family_name || 'FamilyMeal'"></span>
+                    </h1>
+                    <p class="text-xs text-gray-500" x-text="getGreeting()"></p>
+                </div>
             </div>
-            <button @click="showMenu = !showMenu" class="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center">
-                <i class="fas fa-bars text-gray-600"></i>
-            </button>
+            <div class="flex items-center gap-2">
+                <!-- PWA Install Button -->
+                <button id="pwa-install-header-btn" onclick="installPWA()" class="pwa-header-install" style="display: none;" title="App installieren">
+                    <i class="fas fa-download"></i>
+                    <span class="hidden sm:inline ml-1">Installieren</span>
+                </button>
+                <!-- Theme Toggle -->
+                <button onclick="toggleTheme()" class="theme-toggle" title="Dark/Light Mode">
+                    <i class="fas fa-moon"></i>
+                    <i class="fas fa-sun"></i>
+                </button>
+                <!-- Menu Button -->
+                <button @click="showMenu = !showMenu" class="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center">
+                    <i class="fas fa-bars text-gray-600"></i>
+                </button>
+            </div>
         </div>
     </header>
 
@@ -345,6 +429,40 @@
                     <h3 class="font-semibold text-gray-800">Präferenzen</h3>
                     <p class="text-xs text-gray-500 mt-1">Vorlieben anpassen</p>
                 </button>
+
+                <button @click="currentPage = 'my-ingredients'; loadMyIngredients()"
+                        class="bg-white p-4 rounded-xl shadow-sm text-left hover:shadow-md transition">
+                    <div class="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center mb-3">
+                        <i class="fas fa-carrot text-green-600"></i>
+                    </div>
+                    <h3 class="font-semibold text-gray-800">Meine Zutaten</h3>
+                    <p class="text-xs text-gray-500 mt-1" x-text="(myIngredients?.length || 0) + ' eigene Zutaten'"></p>
+                </button>
+
+                <button @click="currentPage = 'my-recipes'; loadMyRecipes()"
+                        class="bg-white p-4 rounded-xl shadow-sm text-left hover:shadow-md transition">
+                    <div class="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center mb-3">
+                        <i class="fas fa-utensils text-red-600"></i>
+                    </div>
+                    <h3 class="font-semibold text-gray-800">Meine Rezepte</h3>
+                    <p class="text-xs text-gray-500 mt-1" x-text="(myRecipes?.length || 0) + ' eigene Rezepte'"></p>
+                </button>
+
+                <button @click="currentPage = 'pantry'; loadInventory()"
+                        class="bg-white p-4 rounded-xl shadow-sm text-left hover:shadow-md transition col-span-2">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-amber-100 rounded-full flex items-center justify-center">
+                            <i class="fas fa-box-open text-amber-600"></i>
+                        </div>
+                        <div class="flex-1">
+                            <h3 class="font-semibold text-gray-800">Vorratskammer</h3>
+                            <p class="text-xs text-gray-500" x-text="(inventory?.length || 0) + ' Zutaten auf Lager'"></p>
+                        </div>
+                        <div x-show="expiringItems > 0" class="bg-orange-500 text-white text-xs px-2 py-1 rounded-full">
+                            <i class="fas fa-exclamation-triangle mr-1"></i><span x-text="expiringItems"></span> läuft ab
+                        </div>
+                    </div>
+                </button>
             </div>
 
             <!-- Meal Planning Matrix -->
@@ -361,7 +479,7 @@
                 </div>
 
                 <!-- Days Header -->
-                <div class="grid gap-1 mb-2" :style="'grid-template-columns: 70px repeat(7, 1fr)'">
+                <div class="grid gap-1 mb-2" :style="'grid-template-columns: 56px repeat(7, 1fr)'">
                     <div></div>
                     <template x-for="(dayName, dayIdx) in ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']" :key="dayIdx">
                         <div class="text-center text-xs font-medium text-gray-500" x-text="dayName"></div>
@@ -370,8 +488,10 @@
 
                 <!-- Per Person Row -->
                 <template x-for="profile in profiles" :key="profile.id">
-                    <div class="grid gap-1 mb-1.5" :style="'grid-template-columns: 70px repeat(7, 1fr)'">
-                        <div class="text-xs text-gray-600 truncate pr-1 flex items-center" x-text="profile.display_name"></div>
+                    <div class="grid gap-1 mb-1.5" :style="'grid-template-columns: 56px repeat(7, 1fr)'">
+                        <div class="text-xs text-gray-600 truncate pr-1 flex items-center"
+                             x-text="window.innerWidth < 400 ? profile.display_name.substring(0, 2).toUpperCase() : (window.innerWidth < 640 ? profile.display_name.substring(0, 4) : profile.display_name)"
+                             :title="profile.display_name"></div>
                         <template x-for="dayIdx in 7" :key="dayIdx">
                             <div class="flex justify-center gap-px">
                                 <template x-for="mealType in ['breakfast', 'lunch', 'dinner']" :key="mealType">
@@ -407,13 +527,112 @@
                     <span class="text-lg font-bold text-green-600" x-text="'€' + dailyBudget"></span>
                 </div>
                 <input type="range" min="10" max="50" step="5" x-model="dailyBudget"
-                       @change="localStorage.setItem('dailyBudget', dailyBudget)"
+                       @change="saveFamilySettings('daily_budget', dailyBudget)"
                        class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-green-600">
                 <div class="flex justify-between text-xs text-gray-400 mt-1">
                     <span>€10</span>
                     <span>€30</span>
                     <span>€50</span>
                 </div>
+            </div>
+
+            <!-- Family Todos Section -->
+            <div class="bg-white rounded-xl shadow-sm p-4 mb-6">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-semibold text-gray-800">
+                        <i class="fas fa-tasks text-indigo-500 mr-2"></i>Familien-Aufgaben
+                    </h3>
+                    <div class="flex items-center gap-2">
+                        <span x-show="todoStats.overdue > 0" class="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-full">
+                            <i class="fas fa-exclamation-circle mr-1"></i><span x-text="todoStats.overdue"></span> überfällig
+                        </span>
+                        <button @click="openTodoModal()" class="text-indigo-600 hover:text-indigo-700">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Todo Stats -->
+                <div class="flex gap-2 mb-3" x-show="todoStats.total > 0">
+                    <span class="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded-full">
+                        <i class="fas fa-circle text-yellow-500 mr-1"></i><span x-text="todoStats.open"></span> offen
+                    </span>
+                    <span class="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded-full">
+                        <i class="fas fa-spinner text-blue-500 mr-1"></i><span x-text="todoStats.in_progress"></span> aktiv
+                    </span>
+                    <span class="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded-full">
+                        <i class="fas fa-check text-green-500 mr-1"></i><span x-text="todoStats.done"></span> erledigt
+                    </span>
+                </div>
+
+                <!-- Upcoming Todos List -->
+                <div class="space-y-2">
+                    <template x-for="todo in upcomingTodos" :key="todo.id">
+                        <div class="flex items-start gap-3 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition cursor-pointer"
+                             @click="editTodo(todo)">
+                            <button @click.stop="toggleTodoStatus(todo)"
+                                    class="mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center transition"
+                                    :class="todo.status === 'done'
+                                        ? 'bg-green-500 border-green-500 text-white'
+                                        : todo.status === 'in_progress'
+                                            ? 'border-blue-500 bg-blue-50'
+                                            : 'border-gray-300 hover:border-indigo-400'">
+                                <i x-show="todo.status === 'done'" class="fas fa-check text-xs"></i>
+                                <i x-show="todo.status === 'in_progress'" class="fas fa-play text-xs text-blue-500"></i>
+                            </button>
+                            <div class="flex-1 min-w-0">
+                                <p class="font-medium text-sm"
+                                   :class="todo.status === 'done' ? 'line-through text-gray-400' : 'text-gray-800'"
+                                   x-text="todo.title"></p>
+                                <div class="flex items-center gap-2 mt-1 flex-wrap">
+                                    <!-- Priority Badge -->
+                                    <span class="text-xs px-1.5 py-0.5 rounded"
+                                          :class="{
+                                              'bg-red-100 text-red-600': todo.priority === 'high',
+                                              'bg-yellow-100 text-yellow-700': todo.priority === 'medium',
+                                              'bg-gray-100 text-gray-500': todo.priority === 'low'
+                                          }">
+                                        <i class="fas fa-flag mr-0.5"></i>
+                                        <span x-text="todo.priority === 'high' ? 'Hoch' : todo.priority === 'medium' ? 'Mittel' : 'Niedrig'"></span>
+                                    </span>
+                                    <!-- Deadline -->
+                                    <span x-show="todo.deadline" class="text-xs"
+                                          :class="isOverdue(todo.deadline) && todo.status !== 'done' ? 'text-red-500 font-medium' : 'text-gray-400'">
+                                        <i class="fas fa-calendar mr-0.5"></i>
+                                        <span x-text="formatDeadline(todo.deadline)"></span>
+                                    </span>
+                                    <!-- Assignees -->
+                                    <div class="flex -space-x-1" x-show="todo.assignees?.length > 0">
+                                        <template x-for="assignee in todo.assignees.slice(0, 3)" :key="assignee.id">
+                                            <div class="w-5 h-5 rounded-full flex items-center justify-center text-white text-[8px] font-bold ring-2 ring-white"
+                                                 :style="'background-color: ' + (assignee.avatar_color || '#6366f1')"
+                                                 :title="assignee.display_name"
+                                                 x-text="assignee.display_name.charAt(0).toUpperCase()"></div>
+                                        </template>
+                                        <div x-show="todo.assignees?.length > 3"
+                                             class="w-5 h-5 rounded-full bg-gray-300 flex items-center justify-center text-[8px] font-bold ring-2 ring-white"
+                                             x-text="'+' + (todo.assignees.length - 3)"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- Empty State -->
+                    <div x-show="upcomingTodos.length === 0" class="text-center py-6">
+                        <i class="fas fa-clipboard-check text-4xl mb-3 text-gray-300"></i>
+                        <p class="text-sm text-gray-400 mb-4">Keine offenen Aufgaben</p>
+                        <button @click="openTodoModal()" class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-xl hover:bg-indigo-700 transition shadow-sm">
+                            <i class="fas fa-plus"></i>Aufgabe erstellen
+                        </button>
+                    </div>
+                </div>
+
+                <!-- View All Button -->
+                <button x-show="todoStats.total > 5" @click="currentPage = 'todos'"
+                        class="w-full mt-3 text-center text-sm text-indigo-600 hover:text-indigo-700 py-2">
+                    Alle <span x-text="todoStats.total"></span> Aufgaben anzeigen <i class="fas fa-arrow-right ml-1"></i>
+                </button>
             </div>
 
             <!-- Regenerate Week Button -->
@@ -428,12 +647,14 @@
         <!-- Meal Plan View -->
         <div x-show="currentPage === 'mealplan'" class="slide-enter">
             <div class="flex items-center justify-between mb-4">
-                <button @click="currentPage = 'home'" class="text-gray-600">
-                    <i class="fas fa-arrow-left mr-2"></i>Zurück
+                <button @click="currentPage = 'home'" class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium transition flex items-center gap-2">
+                    <i class="fas fa-arrow-left"></i>
+                    <span class="hidden sm:inline">Zurück</span>
                 </button>
                 <h2 class="font-semibold">Wochenplan</h2>
-                <button @click="currentPage = 'home'; startWeekGeneration(true)" class="text-blue-600" title="Neu generieren">
+                <button @click="currentPage = 'home'; startWeekGeneration(true)" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition flex items-center gap-2" title="Neu generieren">
                     <i class="fas fa-sync-alt"></i>
+                    <span class="hidden sm:inline">Neu</span>
                 </button>
             </div>
 
@@ -586,11 +807,12 @@
 
         <!-- Meal Detail Modal -->
         <div x-show="showMealModal" x-cloak
-             class="fixed inset-0 bg-black/50 z-50 flex items-end justify-center"
-             @click.self="showMealModal = false">
-            <div class="bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto slide-enter">
-                <!-- Header with gradient -->
-                <div class="sticky top-0 bg-gradient-to-r from-blue-600 to-blue-700 text-white px-4 py-4 rounded-t-3xl">
+             class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+             @click.self="showMealModal = false"
+             style="backdrop-filter: blur(4px);">
+            <div class="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-2xl slide-enter overflow-hidden">
+                <!-- Header with gradient - fixed at top -->
+                <div class="flex-shrink-0 bg-gradient-to-r from-blue-600 to-blue-700 text-white px-4 py-4 rounded-t-2xl">
                     <div class="flex justify-between items-start">
                         <div class="flex-1 pr-4">
                             <h3 class="font-bold text-xl" x-text="selectedMeal?.name || 'Rezept'"></h3>
@@ -617,7 +839,8 @@
                     </div>
                 </div>
 
-                <div class="p-4" x-show="selectedMeal">
+                <!-- Scrollable content area -->
+                <div class="flex-1 overflow-y-auto p-4" x-show="selectedMeal">
                     <!-- Macro Overview -->
                     <div class="grid grid-cols-4 gap-2 mb-6">
                         <div class="bg-red-50 rounded-xl p-3 text-center">
@@ -701,8 +924,9 @@
         <!-- Shopping List Page -->
         <div x-show="currentPage === 'shopping'" class="slide-enter">
             <div class="flex items-center justify-between mb-4">
-                <button @click="currentPage = 'home'" class="text-gray-600">
-                    <i class="fas fa-arrow-left mr-2"></i>Zurück
+                <button @click="currentPage = 'home'" class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium transition flex items-center gap-2">
+                    <i class="fas fa-arrow-left"></i>
+                    <span class="hidden sm:inline">Zurück</span>
                 </button>
                 <h2 class="font-semibold">Einkaufsliste</h2>
                 <div class="w-10"></div>
@@ -740,12 +964,14 @@
         <!-- Profiles Page -->
         <div x-show="currentPage === 'profiles'" class="slide-enter">
             <div class="flex items-center justify-between mb-4">
-                <button @click="currentPage = 'home'" class="text-gray-600">
-                    <i class="fas fa-arrow-left mr-2"></i>Zurück
+                <button @click="currentPage = 'home'" class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium transition flex items-center gap-2">
+                    <i class="fas fa-arrow-left"></i>
+                    <span class="hidden sm:inline">Zurück</span>
                 </button>
                 <h2 class="font-semibold">Familienmitglieder</h2>
-                <button @click="openAddProfile()" class="text-blue-600">
+                <button @click="openAddProfile()" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition flex items-center gap-2">
                     <i class="fas fa-plus"></i>
+                    <span class="hidden sm:inline">Neu</span>
                 </button>
             </div>
 
@@ -758,7 +984,12 @@
                                 <span x-text="profile.display_name.charAt(0).toUpperCase()"></span>
                             </div>
                             <div class="flex-1">
-                                <h4 class="font-semibold" x-text="profile.display_name"></h4>
+                                <h4 class="font-semibold flex items-center gap-2">
+                                    <span x-text="profile.display_name"></span>
+                                    <span x-show="profile.has_login" class="text-xs bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded">
+                                        <i class="fas fa-key"></i>
+                                    </span>
+                                </h4>
                                 <p class="text-sm text-gray-500">
                                     <span x-text="profile.target_calories || 'Nicht berechnet'"></span> kcal/Tag
                                     <span class="mx-1">·</span>
@@ -787,8 +1018,9 @@
         <!-- Preferences Page -->
         <div x-show="currentPage === 'preferences'" class="slide-enter">
             <div class="flex items-center justify-between mb-4">
-                <button @click="currentPage = 'home'" class="text-gray-600">
-                    <i class="fas fa-arrow-left mr-2"></i>Zurück
+                <button @click="currentPage = 'home'" class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium transition flex items-center gap-2">
+                    <i class="fas fa-arrow-left"></i>
+                    <span class="hidden sm:inline">Zurück</span>
                 </button>
                 <h2 class="font-semibold">Präferenzen</h2>
                 <div class="w-10"></div>
@@ -818,14 +1050,302 @@
             </div>
         </div>
 
+        <!-- My Ingredients Page -->
+        <div x-show="currentPage === 'my-ingredients'" class="slide-enter">
+            <div class="flex items-center justify-between mb-4">
+                <button @click="currentPage = 'home'" class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium transition flex items-center gap-2">
+                    <i class="fas fa-arrow-left"></i>
+                    <span class="hidden sm:inline">Zurück</span>
+                </button>
+                <h2 class="font-semibold">Meine Zutaten</h2>
+                <button @click="openIngredientModal()" class="text-green-600">
+                    <i class="fas fa-plus"></i>
+                </button>
+            </div>
+
+            <!-- Filter toggle -->
+            <div class="flex gap-2 mb-4">
+                <button @click="ingredientFilter = 'all'; filterIngredients()"
+                        :class="ingredientFilter === 'all' ? 'bg-green-600 text-white' : 'bg-gray-200 text-gray-700'"
+                        class="px-3 py-1 rounded-full text-sm font-medium">
+                    Alle
+                </button>
+                <button @click="ingredientFilter = 'mine'; filterIngredients()"
+                        :class="ingredientFilter === 'mine' ? 'bg-green-600 text-white' : 'bg-gray-200 text-gray-700'"
+                        class="px-3 py-1 rounded-full text-sm font-medium">
+                    Nur meine
+                </button>
+            </div>
+
+            <!-- Search -->
+            <div class="relative mb-4">
+                <input type="text" x-model="ingredientSearch" @input.debounce.300ms="filterIngredients()"
+                       placeholder="Zutat suchen..."
+                       class="w-full pl-10 pr-4 py-2 border rounded-xl">
+                <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+            </div>
+
+            <!-- Ingredients List -->
+            <div class="space-y-2 max-h-[60vh] overflow-y-auto">
+                <template x-for="ing in filteredIngredients" :key="ing.id">
+                    <div class="bg-white rounded-xl p-3 shadow-sm flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-full flex items-center justify-center text-lg"
+                             :class="ing.is_editable ? 'bg-green-100' : 'bg-gray-100'">
+                            <span x-text="ing.is_editable ? '🥕' : '📦'"></span>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h4 class="font-medium truncate" x-text="ing.name_de"></h4>
+                            <p class="text-xs text-gray-500">
+                                <span x-text="ing.calories_per_100g || 0"></span> kcal
+                                <span class="mx-1">·</span>
+                                <span x-text="ing.category_name"></span>
+                            </p>
+                        </div>
+                        <template x-if="ing.is_editable">
+                            <div class="flex gap-2">
+                                <button @click="editIngredient(ing)" class="text-blue-500 hover:text-blue-600">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button @click="deleteIngredient(ing.id)" class="text-red-500 hover:text-red-600">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </template>
+                        <template x-if="!ing.is_editable">
+                            <span class="text-xs text-gray-400 bg-gray-100 px-2 py-1 rounded">System</span>
+                        </template>
+                    </div>
+                </template>
+
+                <p x-show="filteredIngredients.length === 0" class="text-center text-gray-500 py-8">
+                    Keine Zutaten gefunden.
+                </p>
+            </div>
+        </div>
+
+        <!-- My Recipes Page -->
+        <div x-show="currentPage === 'my-recipes'" class="slide-enter">
+            <div class="flex items-center justify-between mb-4">
+                <button @click="currentPage = 'home'" class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium transition flex items-center gap-2">
+                    <i class="fas fa-arrow-left"></i>
+                    <span class="hidden sm:inline">Zurück</span>
+                </button>
+                <h2 class="font-semibold">Meine Rezepte</h2>
+                <button @click="openRecipeModal()" class="text-red-600">
+                    <i class="fas fa-plus"></i>
+                </button>
+            </div>
+
+            <!-- Filter toggle -->
+            <div class="flex gap-2 mb-4">
+                <button @click="recipeFilter = 'all'; filterRecipes()"
+                        :class="recipeFilter === 'all' ? 'bg-red-600 text-white' : 'bg-gray-200 text-gray-700'"
+                        class="px-3 py-1 rounded-full text-sm font-medium">
+                    Alle
+                </button>
+                <button @click="recipeFilter = 'mine'; filterRecipes()"
+                        :class="recipeFilter === 'mine' ? 'bg-red-600 text-white' : 'bg-gray-200 text-gray-700'"
+                        class="px-3 py-1 rounded-full text-sm font-medium">
+                    Nur meine
+                </button>
+            </div>
+
+            <!-- Search -->
+            <div class="relative mb-4">
+                <input type="text" x-model="recipeSearch" @input.debounce.300ms="filterRecipes()"
+                       placeholder="Rezept suchen..."
+                       class="w-full pl-10 pr-4 py-2 border rounded-xl">
+                <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+            </div>
+
+            <!-- Recipes List -->
+            <div class="space-y-2 max-h-[60vh] overflow-y-auto">
+                <template x-for="recipe in filteredRecipes" :key="recipe.id">
+                    <div class="bg-white rounded-xl p-3 shadow-sm">
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 rounded-xl flex items-center justify-center text-xl"
+                                 :class="recipe.is_editable ? 'bg-red-100' : 'bg-gray-100'">
+                                <span x-text="getMealTypeIcon(recipe.meal_type)"></span>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <h4 class="font-medium truncate" x-text="recipe.name_de"></h4>
+                                <p class="text-xs text-gray-500">
+                                    <span x-text="getMealTypeLabel(recipe.meal_type)"></span>
+                                    <span class="mx-1">·</span>
+                                    <span x-text="(recipe.total_time_min || 30) + ' min'"></span>
+                                    <span class="mx-1">·</span>
+                                    <span x-text="(recipe.calories_per_serving || 0) + ' kcal'"></span>
+                                </p>
+                            </div>
+                            <template x-if="recipe.is_editable">
+                                <div class="flex gap-2">
+                                    <button @click="editRecipe(recipe)" class="text-blue-500 hover:text-blue-600">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button @click="deleteRecipe(recipe.id)" class="text-red-500 hover:text-red-600">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </template>
+                            <template x-if="!recipe.is_editable">
+                                <span class="text-xs text-gray-400 bg-gray-100 px-2 py-1 rounded">System</span>
+                            </template>
+                        </div>
+                        <p x-show="recipe.description_de" class="text-xs text-gray-500 mt-2 line-clamp-2" x-text="recipe.description_de"></p>
+                    </div>
+                </template>
+
+                <p x-show="filteredRecipes.length === 0" class="text-center text-gray-500 py-8">
+                    Keine Rezepte gefunden.
+                </p>
+            </div>
+        </div>
+
+        <!-- Pantry / Vorratskammer Page -->
+        <div x-show="currentPage === 'pantry'" class="slide-enter">
+            <div class="flex items-center justify-between mb-4">
+                <button @click="currentPage = 'home'" class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium transition flex items-center gap-2">
+                    <i class="fas fa-arrow-left"></i>
+                    <span class="hidden sm:inline">Zurück</span>
+                </button>
+                <h2 class="font-semibold">Vorratskammer</h2>
+                <button @click="openInventoryModal()" class="text-amber-600">
+                    <i class="fas fa-plus"></i>
+                </button>
+            </div>
+
+            <!-- Quick Stats -->
+            <div class="grid grid-cols-3 gap-2 mb-4">
+                <div class="bg-blue-50 rounded-xl p-3 text-center">
+                    <div class="text-2xl font-bold text-blue-600" x-text="inventory?.length || 0"></div>
+                    <div class="text-xs text-blue-600">Zutaten</div>
+                </div>
+                <div class="bg-orange-50 rounded-xl p-3 text-center">
+                    <div class="text-2xl font-bold text-orange-600" x-text="expiringItems || 0"></div>
+                    <div class="text-xs text-orange-600">Läuft bald ab</div>
+                </div>
+                <div class="bg-red-50 rounded-xl p-3 text-center">
+                    <div class="text-2xl font-bold text-red-600" x-text="expiredItems || 0"></div>
+                    <div class="text-xs text-red-600">Abgelaufen</div>
+                </div>
+            </div>
+
+            <!-- Generate Recipe from Leftovers Button -->
+            <button @click="generateFromLeftovers()"
+                    :disabled="generatingFromLeftovers || inventory?.length < 2"
+                    class="w-full bg-gradient-to-r from-amber-500 to-orange-500 text-white py-3 rounded-xl font-semibold mb-4 flex items-center justify-center gap-2 disabled:opacity-50">
+                <template x-if="!generatingFromLeftovers">
+                    <span><i class="fas fa-magic mr-2"></i>Rezept aus Resten generieren</span>
+                </template>
+                <template x-if="generatingFromLeftovers">
+                    <span><i class="fas fa-spinner fa-spin mr-2"></i>Generiere...</span>
+                </template>
+            </button>
+
+            <!-- Storage Filter -->
+            <div class="flex gap-2 mb-4 overflow-x-auto pb-2">
+                <button @click="inventoryFilter = 'all'; filterInventory()"
+                        :class="inventoryFilter === 'all' ? 'bg-amber-600 text-white' : 'bg-gray-200 text-gray-700'"
+                        class="px-3 py-1 rounded-full text-sm font-medium whitespace-nowrap">
+                    Alle
+                </button>
+                <button @click="inventoryFilter = 'fridge'; filterInventory()"
+                        :class="inventoryFilter === 'fridge' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'"
+                        class="px-3 py-1 rounded-full text-sm font-medium whitespace-nowrap">
+                    <i class="fas fa-temperature-low mr-1"></i>Kühlschrank
+                </button>
+                <button @click="inventoryFilter = 'freezer'; filterInventory()"
+                        :class="inventoryFilter === 'freezer' ? 'bg-cyan-600 text-white' : 'bg-gray-200 text-gray-700'"
+                        class="px-3 py-1 rounded-full text-sm font-medium whitespace-nowrap">
+                    <i class="fas fa-snowflake mr-1"></i>Gefrierfach
+                </button>
+                <button @click="inventoryFilter = 'pantry'; filterInventory()"
+                        :class="inventoryFilter === 'pantry' ? 'bg-amber-600 text-white' : 'bg-gray-200 text-gray-700'"
+                        class="px-3 py-1 rounded-full text-sm font-medium whitespace-nowrap">
+                    <i class="fas fa-box mr-1"></i>Vorratsraum
+                </button>
+                <button @click="inventoryFilter = 'expiring'; filterInventory()"
+                        :class="inventoryFilter === 'expiring' ? 'bg-orange-600 text-white' : 'bg-gray-200 text-gray-700'"
+                        class="px-3 py-1 rounded-full text-sm font-medium whitespace-nowrap">
+                    <i class="fas fa-exclamation-triangle mr-1"></i>Bald ablaufend
+                </button>
+            </div>
+
+            <!-- Search -->
+            <div class="relative mb-4">
+                <input type="text" x-model="inventorySearch" @input.debounce.300ms="filterInventory()"
+                       placeholder="Zutat suchen..."
+                       class="w-full pl-10 pr-4 py-2 border rounded-xl">
+                <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+            </div>
+
+            <!-- Inventory List -->
+            <div class="space-y-2 max-h-[50vh] overflow-y-auto">
+                <template x-for="item in filteredInventory" :key="item.ingredient_id">
+                    <div class="bg-white rounded-xl p-3 shadow-sm"
+                         :class="{
+                             'border-l-4 border-red-500': item.days_until_expiry !== null && item.days_until_expiry < 0,
+                             'border-l-4 border-orange-500': item.days_until_expiry !== null && item.days_until_expiry >= 0 && item.days_until_expiry <= 3,
+                             'border-l-4 border-yellow-500': item.days_until_expiry !== null && item.days_until_expiry > 3 && item.days_until_expiry <= 7
+                         }">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full flex items-center justify-center text-lg"
+                                 :class="{
+                                     'bg-blue-100': item.storage_location === 'fridge',
+                                     'bg-cyan-100': item.storage_location === 'freezer',
+                                     'bg-amber-100': item.storage_location === 'pantry' || !item.storage_location,
+                                     'bg-gray-100': item.storage_location === 'other'
+                                 }">
+                                <span x-text="item.category_icon || '📦'"></span>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <h4 class="font-medium truncate" x-text="item.name_de"></h4>
+                                <p class="text-xs text-gray-500">
+                                    <span x-text="item.quantity"></span> <span x-text="item.unit"></span>
+                                    <template x-if="item.expires_at">
+                                        <span class="ml-2"
+                                              :class="{
+                                                  'text-red-600 font-medium': item.days_until_expiry < 0,
+                                                  'text-orange-600': item.days_until_expiry >= 0 && item.days_until_expiry <= 3,
+                                                  'text-yellow-600': item.days_until_expiry > 3 && item.days_until_expiry <= 7
+                                              }">
+                                            <i class="fas fa-clock mr-1"></i>
+                                            <span x-text="item.days_until_expiry < 0 ? 'Abgelaufen' : (item.days_until_expiry === 0 ? 'Heute' : item.days_until_expiry + ' Tage')"></span>
+                                        </span>
+                                    </template>
+                                </p>
+                            </div>
+                            <div class="flex gap-2">
+                                <button @click="editInventoryItem(item)" class="text-blue-500 hover:text-blue-600">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button @click="deleteInventoryItem(item.ingredient_id)" class="text-red-500 hover:text-red-600">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+
+                <p x-show="filteredInventory.length === 0" class="text-center text-gray-500 py-8">
+                    <i class="fas fa-box-open text-4xl mb-3 block opacity-50"></i>
+                    Keine Vorräte gefunden.<br>
+                    <button @click="openInventoryModal()" class="text-amber-600 font-medium mt-2">
+                        <i class="fas fa-plus mr-1"></i>Erste Zutat hinzufügen
+                    </button>
+                </p>
+            </div>
+        </div>
+
         <!-- Settings Page -->
         <div x-show="currentPage === 'settings'" class="slide-enter">
             <div class="flex items-center justify-between mb-6">
-                <button @click="currentPage = 'home'" class="text-gray-600">
-                    <i class="fas fa-arrow-left mr-2"></i>Zurück
+                <button @click="currentPage = 'home'" class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium transition flex items-center gap-2">
+                    <i class="fas fa-arrow-left"></i>
+                    <span class="hidden sm:inline">Zurück</span>
                 </button>
                 <h2 class="font-semibold">Einstellungen</h2>
-                <div class="w-10"></div>
+                <div class="w-[52px]"></div>
             </div>
 
             <div class="space-y-4">
@@ -926,11 +1446,11 @@
 
 <!-- Add/Edit Profile Modal -->
 <div x-show="showProfileModal" x-cloak
-     class="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center"
+     class="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
      x-transition:enter="transition ease-out duration-200"
      x-transition:enter-start="opacity-0"
      x-transition:enter-end="opacity-100">
-    <div class="bg-white w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl max-h-[90vh] overflow-y-auto">
+    <div class="bg-white w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl max-h-[85vh] sm:max-h-[90vh] overflow-y-auto mb-16 sm:mb-0">
         <div class="p-4 border-b flex justify-between items-center sticky top-0 bg-white">
             <h3 class="font-semibold text-lg" x-text="profileForm.id ? 'Profil bearbeiten' : 'Neues Familienmitglied'"></h3>
             <button @click="showProfileModal = false" class="text-gray-400 hover:text-gray-600">
@@ -1061,6 +1581,38 @@
                         <input type="checkbox" x-model="profileForm.allergy_lupin" class="w-4 h-4 text-orange-500 rounded">
                         <span class="text-sm">Lupinen</span>
                     </label>
+                </div>
+            </div>
+
+            <!-- Login-Daten (optional) -->
+            <div class="border-t pt-4">
+                <div class="flex items-center gap-2 mb-3">
+                    <i class="fas fa-key text-blue-500"></i>
+                    <label class="text-sm font-medium text-gray-700">Eigener Login (optional)</label>
+                    <span x-show="profileForm.has_login" class="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full">
+                        <i class="fas fa-check mr-1"></i>Aktiv
+                    </span>
+                </div>
+                <p class="text-xs text-gray-500 mb-3">
+                    Ermöglicht diesem Familienmitglied, sich selbstständig anzumelden.
+                </p>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">E-Mail</label>
+                        <input type="email" x-model="profileForm.email"
+                               placeholder="email@beispiel.de"
+                               class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">
+                            Passwort
+                            <span x-show="profileForm.has_login" class="text-gray-400">(leer lassen, um nicht zu ändern)</span>
+                        </label>
+                        <input type="password" x-model="profileForm.password"
+                               :placeholder="profileForm.has_login ? '••••••••' : 'Mindestens 6 Zeichen'"
+                               minlength="6"
+                               class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500">
+                    </div>
                 </div>
             </div>
 
@@ -1250,6 +1802,420 @@
     </div>
 </div>
 
+<!-- Ingredient Modal -->
+<div x-show="showIngredientModal" x-cloak
+     class="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+     x-transition:enter="transition ease-out duration-200"
+     x-transition:enter-start="opacity-0"
+     x-transition:enter-end="opacity-100">
+    <div class="bg-white w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl max-h-[85vh] sm:max-h-[90vh] overflow-y-auto mb-16 sm:mb-0">
+        <div class="p-4 border-b flex justify-between items-center sticky top-0 bg-white">
+            <h3 class="font-semibold text-lg" x-text="ingredientForm.id ? 'Zutat bearbeiten' : 'Neue Zutat'"></h3>
+            <button @click="showIngredientModal = false" class="text-gray-400 hover:text-gray-600">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+        </div>
+        <form @submit.prevent="saveIngredient()" class="p-4 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                <input type="text" x-model="ingredientForm.name_de" required
+                       class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500">
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Kalorien/100g</label>
+                    <input type="number" x-model="ingredientForm.calories_per_100g" min="0"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Protein/100g</label>
+                    <input type="number" x-model="ingredientForm.protein_per_100g" min="0" step="0.1"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Kohlenhydrate/100g</label>
+                    <input type="number" x-model="ingredientForm.carbs_per_100g" min="0" step="0.1"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Fett/100g</label>
+                    <input type="number" x-model="ingredientForm.fat_per_100g" min="0" step="0.1"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Standardeinheit</label>
+                <select x-model="ingredientForm.default_unit"
+                        class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-green-500">
+                    <option value="g">Gramm (g)</option>
+                    <option value="ml">Milliliter (ml)</option>
+                    <option value="stk">Stück</option>
+                    <option value="el">Esslöffel</option>
+                    <option value="tl">Teelöffel</option>
+                </select>
+            </div>
+
+            <div class="flex gap-3 pt-4">
+                <button type="button" @click="showIngredientModal = false"
+                        class="flex-1 py-3 border border-gray-300 rounded-xl font-medium text-gray-600 hover:bg-gray-50">
+                    Abbrechen
+                </button>
+                <button type="submit"
+                        class="flex-1 py-3 bg-green-600 text-white rounded-xl font-medium hover:bg-green-700">
+                    Speichern
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Recipe Modal -->
+<div x-show="showRecipeModal" x-cloak
+     class="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+     x-transition:enter="transition ease-out duration-200"
+     x-transition:enter-start="opacity-0"
+     x-transition:enter-end="opacity-100">
+    <div class="bg-white w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl max-h-[85vh] sm:max-h-[90vh] overflow-y-auto mb-16 sm:mb-0">
+        <div class="p-4 border-b flex justify-between items-center sticky top-0 bg-white">
+            <h3 class="font-semibold text-lg" x-text="recipeForm.id ? 'Rezept bearbeiten' : 'Neues Rezept'"></h3>
+            <button @click="showRecipeModal = false" class="text-gray-400 hover:text-gray-600">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+        </div>
+        <form @submit.prevent="saveRecipe()" class="p-4 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                <input type="text" x-model="recipeForm.name_de" required
+                       class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red-500">
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Beschreibung</label>
+                <textarea x-model="recipeForm.description_de" rows="3"
+                          class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red-500"></textarea>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Mahlzeit-Typ</label>
+                <select x-model="recipeForm.meal_type"
+                        class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red-500">
+                    <option value="breakfast">Frühstück</option>
+                    <option value="lunch">Mittagessen</option>
+                    <option value="dinner">Abendessen</option>
+                    <option value="snack">Snack</option>
+                </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Vorbereitungszeit (min)</label>
+                    <input type="number" x-model="recipeForm.prep_time_min" min="0"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Kochzeit (min)</label>
+                    <input type="number" x-model="recipeForm.cook_time_min" min="0"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red-500">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Portionen</label>
+                    <input type="number" x-model="recipeForm.base_servings" min="1"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Kalorien/Portion</label>
+                    <input type="number" x-model="recipeForm.calories_per_serving" min="0"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red-500">
+                </div>
+            </div>
+
+            <div class="flex gap-3 pt-4">
+                <button type="button" @click="showRecipeModal = false"
+                        class="flex-1 py-3 border border-gray-300 rounded-xl font-medium text-gray-600 hover:bg-gray-50">
+                    Abbrechen
+                </button>
+                <button type="submit"
+                        class="flex-1 py-3 bg-red-600 text-white rounded-xl font-medium hover:bg-red-700">
+                    Speichern
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Inventory Modal -->
+<div x-show="showInventoryModal" x-cloak
+     class="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+     x-transition:enter="transition ease-out duration-200"
+     x-transition:enter-start="opacity-0"
+     x-transition:enter-end="opacity-100">
+    <div class="bg-white w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl max-h-[85vh] sm:max-h-[90vh] overflow-y-auto mb-16 sm:mb-0">
+        <div class="p-4 border-b flex justify-between items-center sticky top-0 bg-white">
+            <h3 class="font-semibold text-lg" x-text="inventoryForm.ingredient_id ? 'Vorrat bearbeiten' : 'Vorrat hinzufügen'"></h3>
+            <button @click="showInventoryModal = false" class="text-gray-400 hover:text-gray-600">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+        </div>
+        <form @submit.prevent="saveInventoryItem()" class="p-4 space-y-4">
+            <!-- Ingredient Selection (for new items) -->
+            <div x-show="!inventoryForm.ingredient_id || inventoryForm.isNew">
+                <label class="block text-sm font-medium text-gray-700 mb-1">Zutat auswählen</label>
+
+                <!-- Search/Filter input -->
+                <div class="relative mb-2">
+                    <input type="text" x-model="inventoryIngredientSearch"
+                           @input.debounce.200ms="filterInventoryIngredientsList()"
+                           placeholder="Suchen oder aus Liste wählen..."
+                           class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-amber-500">
+                    <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                </div>
+
+                <!-- Scrollable list with own + system ingredients -->
+                <div class="border rounded-xl max-h-48 overflow-y-auto bg-gray-50">
+                    <!-- Own ingredients section -->
+                    <div x-show="getOwnIngredients().length > 0">
+                        <div class="sticky top-0 bg-green-100 px-3 py-1 text-xs font-semibold text-green-800 border-b">
+                            <i class="fas fa-user mr-1"></i>Meine Zutaten
+                        </div>
+                        <template x-for="ing in getOwnIngredients()" :key="'own-'+ing.id">
+                            <button type="button" @click="selectInventoryIngredient(ing)"
+                                    class="w-full text-left px-3 py-2 hover:bg-green-50 border-b border-gray-100 flex items-center justify-between"
+                                    :class="inventoryForm.ingredient_id == ing.id ? 'bg-amber-100' : 'bg-white'">
+                                <span>
+                                    <span class="font-medium text-sm" x-text="ing.name_de"></span>
+                                    <span class="text-xs text-gray-400 ml-1" x-text="'(' + (ing.category_name || 'Sonstiges') + ')'"></span>
+                                </span>
+                                <i x-show="inventoryForm.ingredient_id == ing.id" class="fas fa-check text-amber-600"></i>
+                            </button>
+                        </template>
+                    </div>
+
+                    <!-- System ingredients section -->
+                    <div x-show="getSystemIngredients().length > 0">
+                        <div class="sticky top-0 bg-gray-200 px-3 py-1 text-xs font-semibold text-gray-600 border-b">
+                            <i class="fas fa-database mr-1"></i>System-Zutaten
+                        </div>
+                        <template x-for="ing in getSystemIngredients()" :key="'sys-'+ing.id">
+                            <button type="button" @click="selectInventoryIngredient(ing)"
+                                    class="w-full text-left px-3 py-2 hover:bg-gray-100 border-b border-gray-100 flex items-center justify-between"
+                                    :class="inventoryForm.ingredient_id == ing.id ? 'bg-amber-100' : 'bg-white'">
+                                <span>
+                                    <span class="font-medium text-sm" x-text="ing.name_de"></span>
+                                    <span class="text-xs text-gray-400 ml-1" x-text="'(' + (ing.category_name || 'Sonstiges') + ')'"></span>
+                                </span>
+                                <i x-show="inventoryForm.ingredient_id == ing.id" class="fas fa-check text-amber-600"></i>
+                            </button>
+                        </template>
+                    </div>
+
+                    <p x-show="getOwnIngredients().length === 0 && getSystemIngredients().length === 0"
+                       class="text-center text-gray-500 py-4 text-sm">
+                        Keine Zutaten gefunden
+                    </p>
+                </div>
+
+                <p x-show="inventoryForm.selected_name" class="mt-2 text-sm text-amber-600">
+                    <i class="fas fa-check mr-1"></i>Ausgewählt: <span x-text="inventoryForm.selected_name" class="font-medium"></span>
+                </p>
+            </div>
+
+            <!-- Show selected ingredient name when editing existing -->
+            <div x-show="inventoryForm.ingredient_id && !inventoryForm.isNew" class="bg-amber-50 p-3 rounded-xl flex items-center justify-between">
+                <span class="text-sm text-amber-800">
+                    <i class="fas fa-carrot mr-2"></i><span x-text="inventoryForm.selected_name" class="font-medium"></span>
+                </span>
+                <button type="button" @click="inventoryForm.isNew = true" class="text-xs text-amber-600 hover:text-amber-800">
+                    <i class="fas fa-exchange-alt mr-1"></i>Ändern
+                </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Menge</label>
+                    <input type="number" x-model="inventoryForm.quantity" min="0" step="0.1" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-amber-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Einheit</label>
+                    <select x-model="inventoryForm.unit"
+                            class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-amber-500">
+                        <option value="g">Gramm (g)</option>
+                        <option value="kg">Kilogramm (kg)</option>
+                        <option value="ml">Milliliter (ml)</option>
+                        <option value="l">Liter (l)</option>
+                        <option value="stk">Stück</option>
+                        <option value="pkg">Packung</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Ablaufdatum (optional)</label>
+                <input type="date" x-model="inventoryForm.expires_at"
+                       class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-amber-500">
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Lagerort</label>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" @click="inventoryForm.storage_location = 'fridge'"
+                            :class="inventoryForm.storage_location === 'fridge' ? 'bg-blue-100 border-blue-500 text-blue-700' : 'bg-gray-50 border-gray-200'"
+                            class="p-3 rounded-xl border-2 text-center">
+                        <i class="fas fa-temperature-low text-xl mb-1 block"></i>
+                        <span class="text-xs">Kühlschrank</span>
+                    </button>
+                    <button type="button" @click="inventoryForm.storage_location = 'freezer'"
+                            :class="inventoryForm.storage_location === 'freezer' ? 'bg-cyan-100 border-cyan-500 text-cyan-700' : 'bg-gray-50 border-gray-200'"
+                            class="p-3 rounded-xl border-2 text-center">
+                        <i class="fas fa-snowflake text-xl mb-1 block"></i>
+                        <span class="text-xs">Gefrierfach</span>
+                    </button>
+                    <button type="button" @click="inventoryForm.storage_location = 'pantry'"
+                            :class="inventoryForm.storage_location === 'pantry' ? 'bg-amber-100 border-amber-500 text-amber-700' : 'bg-gray-50 border-gray-200'"
+                            class="p-3 rounded-xl border-2 text-center">
+                        <i class="fas fa-box text-xl mb-1 block"></i>
+                        <span class="text-xs">Vorratsraum</span>
+                    </button>
+                    <button type="button" @click="inventoryForm.storage_location = 'other'"
+                            :class="inventoryForm.storage_location === 'other' ? 'bg-gray-200 border-gray-500 text-gray-700' : 'bg-gray-50 border-gray-200'"
+                            class="p-3 rounded-xl border-2 text-center">
+                        <i class="fas fa-ellipsis-h text-xl mb-1 block"></i>
+                        <span class="text-xs">Sonstiges</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex gap-3 pt-4">
+                <button type="button" @click="showInventoryModal = false"
+                        class="flex-1 py-3 border border-gray-300 rounded-xl font-medium text-gray-600 hover:bg-gray-50">
+                    Abbrechen
+                </button>
+                <button type="submit" :disabled="!inventoryForm.ingredient_id"
+                        class="flex-1 py-3 bg-amber-600 text-white rounded-xl font-medium hover:bg-amber-700 disabled:opacity-50">
+                    Speichern
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Family Todo Modal -->
+<div x-show="showTodoModal" x-cloak
+     class="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+     x-transition:enter="transition ease-out duration-200"
+     x-transition:enter-start="opacity-0"
+     x-transition:enter-end="opacity-100">
+    <div class="bg-white w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl max-h-[85vh] sm:max-h-[90vh] overflow-y-auto mb-16 sm:mb-0">
+        <div class="p-4 border-b flex justify-between items-center sticky top-0 bg-white">
+            <h3 class="font-semibold text-lg" x-text="todoForm.id ? 'Aufgabe bearbeiten' : 'Neue Aufgabe'"></h3>
+            <button @click="showTodoModal = false" class="text-gray-400 hover:text-gray-600">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+        </div>
+        <form @submit.prevent="saveTodo()" class="p-4 space-y-4">
+            <!-- Title -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Titel *</label>
+                <input type="text" x-model="todoForm.title" required
+                       placeholder="Was muss erledigt werden?"
+                       class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500">
+            </div>
+
+            <!-- Description -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Beschreibung</label>
+                <textarea x-model="todoForm.description" rows="3"
+                          placeholder="Optionale Details..."
+                          class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500"></textarea>
+            </div>
+
+            <!-- Priority -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Priorität</label>
+                <div class="flex gap-2">
+                    <button type="button" @click="todoForm.priority = 'low'"
+                            :class="todoForm.priority === 'low' ? 'bg-gray-200 border-gray-500' : 'bg-gray-50 border-gray-200'"
+                            class="flex-1 py-2 px-3 rounded-xl border-2 text-center text-sm">
+                        <i class="fas fa-flag text-gray-400 mr-1"></i>Niedrig
+                    </button>
+                    <button type="button" @click="todoForm.priority = 'medium'"
+                            :class="todoForm.priority === 'medium' ? 'bg-yellow-100 border-yellow-500' : 'bg-gray-50 border-gray-200'"
+                            class="flex-1 py-2 px-3 rounded-xl border-2 text-center text-sm">
+                        <i class="fas fa-flag text-yellow-500 mr-1"></i>Mittel
+                    </button>
+                    <button type="button" @click="todoForm.priority = 'high'"
+                            :class="todoForm.priority === 'high' ? 'bg-red-100 border-red-500' : 'bg-gray-50 border-gray-200'"
+                            class="flex-1 py-2 px-3 rounded-xl border-2 text-center text-sm">
+                        <i class="fas fa-flag text-red-500 mr-1"></i>Hoch
+                    </button>
+                </div>
+            </div>
+
+            <!-- Deadline -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Fälligkeitsdatum</label>
+                <input type="date" x-model="todoForm.deadline"
+                       class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500">
+            </div>
+
+            <!-- Assignees (Multi-Select) -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">
+                    <i class="fas fa-users text-indigo-500 mr-1"></i>Zuweisen an
+                </label>
+                <div class="grid grid-cols-2 gap-2">
+                    <template x-for="profile in profiles" :key="profile.id">
+                        <button type="button" @click="toggleAssignee(profile.id)"
+                                class="flex items-center gap-2 p-2 rounded-xl border-2 transition"
+                                :class="isAssigned(profile.id)
+                                    ? 'border-indigo-500 bg-indigo-50'
+                                    : 'border-gray-200 bg-gray-50 hover:border-gray-300'">
+                            <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-bold"
+                                 :style="'background-color: ' + (profile.avatar_color || '#6366f1')">
+                                <span x-text="profile.display_name.charAt(0).toUpperCase()"></span>
+                            </div>
+                            <span class="text-sm truncate" x-text="profile.display_name"></span>
+                            <i x-show="isAssigned(profile.id)" class="fas fa-check text-indigo-600 ml-auto"></i>
+                        </button>
+                    </template>
+                </div>
+                <p class="text-xs text-gray-400 mt-1">
+                    <span x-text="todoForm.assignee_ids.length"></span> ausgewählt
+                </p>
+            </div>
+
+            <!-- Buttons -->
+            <div class="flex gap-3 pt-4">
+                <button type="button" @click="showTodoModal = false"
+                        class="flex-1 py-3 border border-gray-300 rounded-xl font-medium text-gray-600 hover:bg-gray-50">
+                    Abbrechen
+                </button>
+                <button type="submit" :disabled="todoSaving || !todoForm.title.trim()"
+                        class="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-medium hover:bg-indigo-700 disabled:opacity-50">
+                    <span x-show="!todoSaving" x-text="todoForm.id ? 'Speichern' : 'Erstellen'"></span>
+                    <span x-show="todoSaving"><i class="fas fa-spinner fa-spin"></i></span>
+                </button>
+            </div>
+
+            <!-- Delete Button (for existing todos) -->
+            <div x-show="todoForm.id" class="pt-2">
+                <button type="button" @click="deleteTodo()"
+                        class="w-full py-3 text-red-600 font-medium hover:bg-red-50 rounded-xl">
+                    <i class="fas fa-trash mr-2"></i>Aufgabe löschen
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
 const API_BASE = '/api';
 
@@ -1314,6 +2280,10 @@ function app() {
             activity_level: 'moderate',
             goal: 'hold',
             calculated_tdee: null,
+            // Login credentials
+            email: '',
+            password: '',
+            has_login: false,
             // Allergien
             allergy_gluten: false,
             allergy_lactose: false,
@@ -1355,6 +2325,84 @@ function app() {
         showMealModal: false,
         selectedMeal: null,
 
+        // My Ingredients & Recipes
+        myIngredients: [],
+        myRecipes: [],
+        allMyIngredients: [],  // Full list for filtering
+        allMyRecipes: [],      // Full list for filtering
+        filteredIngredients: [],
+        filteredRecipes: [],
+        ingredientFilter: 'all',
+        recipeFilter: 'all',
+        ingredientSearch: '',
+        recipeSearch: '',
+        showIngredientModal: false,
+        showRecipeModal: false,
+        ingredientForm: {
+            id: null,
+            name_de: '',
+            category_id: null,
+            calories_per_100g: 0,
+            protein_per_100g: 0,
+            carbs_per_100g: 0,
+            fat_per_100g: 0,
+            default_unit: 'g',
+        },
+        recipeForm: {
+            id: null,
+            name_de: '',
+            description_de: '',
+            meal_type: 'lunch',
+            prep_time_min: 15,
+            cook_time_min: 15,
+            base_servings: 4,
+            calories_per_serving: 0,
+        },
+
+        // Inventory / Pantry
+        inventory: [],
+        filteredInventory: [],
+        inventoryFilter: 'all',
+        inventorySearch: '',
+        showInventoryModal: false,
+        inventoryIngredientSearch: '',
+        inventorySearchResults: [],
+        inventoryIngredientsList: [],  // All ingredients for dropdown
+        inventoryForm: {
+            ingredient_id: null,
+            selected_name: '',
+            quantity: 100,
+            unit: 'g',
+            expires_at: '',
+            storage_location: 'fridge',
+            isNew: true,
+        },
+        generatingFromLeftovers: false,
+
+        // Family Todos
+        upcomingTodos: [],
+        allTodos: [],
+        todoStats: { total: 0, open: 0, in_progress: 0, done: 0, overdue: 0 },
+        showTodoModal: false,
+        todoForm: {
+            id: null,
+            title: '',
+            description: '',
+            priority: 'medium',
+            deadline: '',
+            assignee_ids: [],
+        },
+        todoSaving: false,
+        todoFilter: 'active',
+
+        // Computed-like getters
+        get expiringItems() {
+            return this.inventory?.filter(i => i.days_until_expiry !== null && i.days_until_expiry >= 0 && i.days_until_expiry <= 3).length || 0;
+        },
+        get expiredItems() {
+            return this.inventory?.filter(i => i.days_until_expiry !== null && i.days_until_expiry < 0).length || 0;
+        },
+
         // Init
         async init() {
             // Check for verification token in URL
@@ -1373,27 +2421,15 @@ function app() {
                     await this.loadUser();
                     await this.loadProfiles();
                     await this.loadCurrentMealPlan();
+                    await this.loadUpcomingTodos();
                 } catch (e) {
                     this.token = null;
                     localStorage.removeItem('token');
                 }
             }
 
-            // Load meal plan matrix from localStorage
-            const savedMatrix = localStorage.getItem('mealPlanMatrix');
-            if (savedMatrix) {
-                try {
-                    this.mealPlanMatrix = JSON.parse(savedMatrix);
-                } catch (e) {
-                    this.mealPlanMatrix = {};
-                }
-            }
-
-            // Load daily budget from localStorage
-            const savedBudget = localStorage.getItem('dailyBudget');
-            if (savedBudget) {
-                this.dailyBudget = parseInt(savedBudget) || 15;
-            }
+            // Load family meal settings from database (shared across all family members)
+            await this.loadFamilySettings();
 
             this.loading = false;
         },
@@ -1586,15 +2622,101 @@ function app() {
             }
         },
 
-        async loadCurrentMealPlan() {
-            // Load from localStorage first
-            const saved = localStorage.getItem('currentMealPlan');
-            if (saved) {
-                try {
-                    this.currentMealPlan = JSON.parse(saved);
-                } catch (e) {
-                    console.error('Failed to parse saved meal plan');
+        async loadFamilySettings() {
+            // Load shared family settings from database API
+            if (!this.user?.family_id) return;
+
+            try {
+                const data = await this.api('/family/settings');
+
+                if (data.success && data.settings) {
+                    this.dailyBudget = data.settings.daily_budget || 15;
+                    this.mealPlanMatrix = data.settings.meal_plan_matrix || {};
+                    console.log('Loaded family settings from database:', data.settings);
                 }
+            } catch (e) {
+                console.error('Failed to load family settings:', e);
+            }
+        },
+
+        async saveFamilySettings(settingName, value, showToast = true) {
+            // Save shared family settings to database API
+            if (!this.user?.family_id) return;
+
+            try {
+                const body = {};
+
+                if (settingName === 'daily_budget') {
+                    body.daily_budget = value;
+                } else if (settingName === 'meal_plan_matrix') {
+                    body.meal_plan_matrix = value;
+                }
+
+                await fetch(API_BASE + '/family/settings', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + this.token
+                    },
+                    body: JSON.stringify(body)
+                });
+
+                if (showToast) {
+                    this.showToast('Gespeichert', 'success');
+                }
+            } catch (e) {
+                console.error('Failed to save family settings:', e);
+            }
+        },
+
+        async loadCurrentMealPlan() {
+            // Load from database API (shared across all family members)
+            if (!this.user?.family_id) return;
+
+            try {
+                // Calculate week start (Monday)
+                const now = new Date();
+                const monday = new Date(now);
+                monday.setDate(now.getDate() - now.getDay() + 1);
+                const weekStart = monday.toISOString().split('T')[0];
+
+                const data = await this.api(`/family/week-plan?week_start=${weekStart}`);
+
+                if (data.success && data.days && data.days.length > 0) {
+                    // Build meal plan from database days
+                    const shoppingList = {};
+                    let totalCost = 0;
+
+                    data.days.forEach((day, i) => {
+                        day.expanded = (i === 0);
+                        day.failed = false;
+                        totalCost += day.day_summary?.total_cost || 0;
+
+                        // Aggregate shopping list
+                        (day.shopping_list || []).forEach(item => {
+                            if (shoppingList[item.name]) {
+                                shoppingList[item.name].total_amount += item.total_amount;
+                                shoppingList[item.name].price += item.price || 0;
+                            } else {
+                                shoppingList[item.name] = { ...item };
+                            }
+                        });
+                    });
+
+                    this.currentMealPlan = {
+                        days: data.days,
+                        totalCost: totalCost,
+                        shoppingList: Object.values(shoppingList),
+                        generatedAt: data.days[0]?.generated_at || new Date().toISOString()
+                    };
+                    console.log('Loaded meal plan from database:', this.currentMealPlan);
+                } else {
+                    this.currentMealPlan = null;
+                    console.log('No meal plan found in database for this week');
+                }
+            } catch (e) {
+                console.error('Failed to load meal plan from database:', e);
+                this.currentMealPlan = null;
             }
         },
 
@@ -1691,7 +2813,7 @@ function app() {
                 this.generationProgress.current = i + 1;
             }
 
-            // Build meal plan object
+            // Build meal plan object (already saved to DB by generate-day.php)
             this.currentMealPlan = {
                 days: days,
                 totalCost: totalCost,
@@ -1700,9 +2822,7 @@ function app() {
                 errors: errors
             };
 
-            // Save to localStorage
-            localStorage.setItem('currentMealPlan', JSON.stringify(this.currentMealPlan));
-
+            // Data is saved to database by generate-day.php, no localStorage needed
             this.generating = false;
 
             if (errors.length === 0) {
@@ -1781,8 +2901,7 @@ function app() {
                     });
                     this.currentMealPlan.shoppingList = Object.values(shoppingList);
 
-                    // Save to localStorage
-                    localStorage.setItem('currentMealPlan', JSON.stringify(this.currentMealPlan));
+                    // Day is saved to database by generate-day.php
 
                     this.showToast(`${dayName} neu generiert!`, 'success');
                 } else {
@@ -1809,7 +2928,7 @@ function app() {
 
             this.sendingEmail = true;
             try {
-                const response = await fetch(API_BASE + '/send-email-test', {
+                const response = await fetch(API_BASE + '/send-email', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -1947,8 +3066,8 @@ function app() {
         toggleMealPlan(profileId, dayIdx, mealType) {
             const key = `${profileId}:${dayIdx}:${mealType}`;
             this.mealPlanMatrix[key] = !this.isMealPlanned(profileId, dayIdx, mealType);
-            // Save to localStorage
-            localStorage.setItem('mealPlanMatrix', JSON.stringify(this.mealPlanMatrix));
+            // Save to database (shared across family)
+            this.saveFamilySettings('meal_plan_matrix', this.mealPlanMatrix);
         },
 
         // Get planned profiles for a specific day/meal (for generator)
@@ -1997,9 +3116,7 @@ function app() {
 
             // Recalculate totals
             this.recalculateMealPlanTotals();
-
-            // Save to localStorage
-            localStorage.setItem('currentMealPlan', JSON.stringify(this.currentMealPlan));
+            // Note: Portion changes are local only - could add API to save
         },
 
         // Get active meal price (only counting active persons)
@@ -2061,6 +3178,10 @@ function app() {
                 activity_level: profile.activity_level || 'moderate',
                 goal: profile.goal || 'hold',
                 calculated_tdee: profile.target_calories || null,
+                // Login credentials
+                email: profile.email || '',
+                password: '', // Never pre-fill password
+                has_login: !!profile.has_login,
                 // Allergien
                 allergy_gluten: !!profile.allergy_gluten,
                 allergy_lactose: !!profile.allergy_lactose,
@@ -2090,6 +3211,10 @@ function app() {
                 activity_level: 'moderate',
                 goal: 'hold',
                 calculated_tdee: null,
+                // Login credentials
+                email: '',
+                password: '',
+                has_login: false,
                 // Allergien
                 allergy_gluten: false,
                 allergy_lactose: false,
@@ -2293,6 +3418,641 @@ function app() {
             // TODO: Show change password modal
         },
 
+        // ========== MY INGREDIENTS ==========
+        async loadMyIngredients() {
+            try {
+                const data = await this.api('/my/ingredients');
+                if (data.success) {
+                    this.allMyIngredients = data.ingredients;
+                    this.myIngredients = data.ingredients.filter(i => i.is_editable);
+                    this.filterIngredients();
+                }
+            } catch (e) {
+                this.showToast('Fehler beim Laden der Zutaten', 'error');
+            }
+        },
+
+        filterIngredients() {
+            let items = [...this.allMyIngredients];
+
+            // Filter by ownership
+            if (this.ingredientFilter === 'mine') {
+                items = items.filter(i => i.is_editable);
+            }
+
+            // Filter by search
+            if (this.ingredientSearch) {
+                const search = this.ingredientSearch.toLowerCase();
+                items = items.filter(i => i.name_de.toLowerCase().includes(search));
+            }
+
+            this.filteredIngredients = items;
+        },
+
+        openIngredientModal(ing = null) {
+            if (ing) {
+                this.ingredientForm = {
+                    id: ing.id,
+                    name_de: ing.name_de,
+                    category_id: ing.category_id,
+                    calories_per_100g: ing.calories_per_100g || 0,
+                    protein_per_100g: ing.protein_per_100g || 0,
+                    carbs_per_100g: ing.carbs_per_100g || 0,
+                    fat_per_100g: ing.fat_per_100g || 0,
+                    default_unit: ing.default_unit || 'g',
+                };
+            } else {
+                this.ingredientForm = {
+                    id: null,
+                    name_de: '',
+                    category_id: null,
+                    calories_per_100g: 0,
+                    protein_per_100g: 0,
+                    carbs_per_100g: 0,
+                    fat_per_100g: 0,
+                    default_unit: 'g',
+                };
+            }
+            this.showIngredientModal = true;
+        },
+
+        editIngredient(ing) {
+            this.openIngredientModal(ing);
+        },
+
+        async saveIngredient() {
+            try {
+                const method = this.ingredientForm.id ? 'PUT' : 'POST';
+                const url = this.ingredientForm.id
+                    ? `/my/ingredients/${this.ingredientForm.id}`
+                    : '/my/ingredients';
+
+                const data = await this.api(url, {
+                    method,
+                    body: this.ingredientForm,
+                });
+
+                if (data.success) {
+                    this.showToast(this.ingredientForm.id ? 'Zutat aktualisiert' : 'Zutat erstellt', 'success');
+                    this.showIngredientModal = false;
+                    await this.loadMyIngredients();
+                } else {
+                    this.showToast(data.error || 'Fehler beim Speichern', 'error');
+                }
+            } catch (e) {
+                this.showToast('Fehler beim Speichern', 'error');
+            }
+        },
+
+        async deleteIngredient(id) {
+            if (!confirm('Zutat wirklich löschen?')) return;
+
+            try {
+                const data = await this.api(`/my/ingredients/${id}`, { method: 'DELETE' });
+                if (data.success) {
+                    this.showToast('Zutat gelöscht', 'success');
+                    await this.loadMyIngredients();
+                } else {
+                    this.showToast(data.error || 'Fehler beim Löschen', 'error');
+                }
+            } catch (e) {
+                this.showToast('Fehler beim Löschen', 'error');
+            }
+        },
+
+        // ========== MY RECIPES ==========
+        async loadMyRecipes() {
+            try {
+                const data = await this.api('/my/recipes');
+                if (data.success) {
+                    this.allMyRecipes = data.recipes;
+                    this.myRecipes = data.recipes.filter(r => r.is_editable);
+                    this.filterRecipes();
+                }
+            } catch (e) {
+                this.showToast('Fehler beim Laden der Rezepte', 'error');
+            }
+        },
+
+        filterRecipes() {
+            let items = [...this.allMyRecipes];
+
+            // Filter by ownership
+            if (this.recipeFilter === 'mine') {
+                items = items.filter(r => r.is_editable);
+            }
+
+            // Filter by search
+            if (this.recipeSearch) {
+                const search = this.recipeSearch.toLowerCase();
+                items = items.filter(r => r.name_de.toLowerCase().includes(search));
+            }
+
+            this.filteredRecipes = items;
+        },
+
+        openRecipeModal(recipe = null) {
+            if (recipe) {
+                this.recipeForm = {
+                    id: recipe.id,
+                    name_de: recipe.name_de,
+                    description_de: recipe.description_de || '',
+                    meal_type: recipe.meal_type || 'lunch',
+                    prep_time_min: recipe.prep_time_min || 15,
+                    cook_time_min: recipe.cook_time_min || 15,
+                    base_servings: recipe.base_servings || 4,
+                    calories_per_serving: recipe.calories_per_serving || 0,
+                };
+            } else {
+                this.recipeForm = {
+                    id: null,
+                    name_de: '',
+                    description_de: '',
+                    meal_type: 'lunch',
+                    prep_time_min: 15,
+                    cook_time_min: 15,
+                    base_servings: 4,
+                    calories_per_serving: 0,
+                };
+            }
+            this.showRecipeModal = true;
+        },
+
+        editRecipe(recipe) {
+            this.openRecipeModal(recipe);
+        },
+
+        async saveRecipe() {
+            try {
+                const method = this.recipeForm.id ? 'PUT' : 'POST';
+                const url = this.recipeForm.id
+                    ? `/my/recipes/${this.recipeForm.id}`
+                    : '/my/recipes';
+
+                const data = await this.api(url, {
+                    method,
+                    body: this.recipeForm,
+                });
+
+                if (data.success) {
+                    this.showToast(this.recipeForm.id ? 'Rezept aktualisiert' : 'Rezept erstellt', 'success');
+                    this.showRecipeModal = false;
+                    await this.loadMyRecipes();
+                } else {
+                    this.showToast(data.error || 'Fehler beim Speichern', 'error');
+                }
+            } catch (e) {
+                this.showToast('Fehler beim Speichern', 'error');
+            }
+        },
+
+        async deleteRecipe(id) {
+            if (!confirm('Rezept wirklich löschen?')) return;
+
+            try {
+                const data = await this.api(`/my/recipes/${id}`, { method: 'DELETE' });
+                if (data.success) {
+                    this.showToast('Rezept gelöscht', 'success');
+                    await this.loadMyRecipes();
+                } else {
+                    this.showToast(data.error || 'Fehler beim Löschen', 'error');
+                }
+            } catch (e) {
+                this.showToast('Fehler beim Löschen', 'error');
+            }
+        },
+
+        // ========== INVENTORY / PANTRY ==========
+        async loadInventory() {
+            try {
+                const data = await this.api('/inventory');
+                if (data.success) {
+                    this.inventory = data.items;
+                    this.filterInventory();
+                }
+            } catch (e) {
+                this.showToast('Fehler beim Laden der Vorräte', 'error');
+            }
+        },
+
+        filterInventory() {
+            let items = [...this.inventory];
+
+            // Filter by storage location or expiring
+            if (this.inventoryFilter === 'fridge') {
+                items = items.filter(i => i.storage_location === 'fridge');
+            } else if (this.inventoryFilter === 'freezer') {
+                items = items.filter(i => i.storage_location === 'freezer');
+            } else if (this.inventoryFilter === 'pantry') {
+                items = items.filter(i => i.storage_location === 'pantry');
+            } else if (this.inventoryFilter === 'expiring') {
+                items = items.filter(i => i.days_until_expiry !== null && i.days_until_expiry <= 7);
+            }
+
+            // Filter by search
+            if (this.inventorySearch) {
+                const search = this.inventorySearch.toLowerCase();
+                items = items.filter(i => i.name_de.toLowerCase().includes(search));
+            }
+
+            this.filteredInventory = items;
+        },
+
+        async openInventoryModal(item = null) {
+            // Load all ingredients for dropdown if not loaded yet
+            if (this.inventoryIngredientsList.length === 0) {
+                await this.loadInventoryIngredientsList();
+            }
+
+            if (item) {
+                this.inventoryForm = {
+                    ingredient_id: item.ingredient_id,
+                    selected_name: item.name_de,
+                    quantity: item.quantity,
+                    unit: item.unit || 'g',
+                    expires_at: item.expires_at || '',
+                    storage_location: item.storage_location || 'fridge',
+                    isNew: false,
+                };
+            } else {
+                this.inventoryForm = {
+                    ingredient_id: null,
+                    selected_name: '',
+                    quantity: 100,
+                    unit: 'g',
+                    expires_at: '',
+                    storage_location: 'fridge',
+                    isNew: true,
+                };
+                this.inventoryIngredientSearch = '';
+                this.inventorySearchResults = [];
+            }
+            this.showInventoryModal = true;
+        },
+
+        async loadInventoryIngredientsList() {
+            try {
+                const data = await this.api('/my/ingredients');
+                if (data.success) {
+                    // Mark own vs system ingredients
+                    this.inventoryIngredientsList = data.ingredients.map(i => ({
+                        ...i,
+                        is_own: i.is_editable == 1
+                    })).sort((a, b) => {
+                        // Own first, then alphabetically
+                        if (a.is_own && !b.is_own) return -1;
+                        if (!a.is_own && b.is_own) return 1;
+                        return a.name_de.localeCompare(b.name_de);
+                    });
+                }
+            } catch (e) {
+                console.error('Error loading ingredients list:', e);
+            }
+        },
+
+        editInventoryItem(item) {
+            this.openInventoryModal(item);
+        },
+
+        // Filter helpers for ingredient list
+        getOwnIngredients() {
+            let items = this.inventoryIngredientsList.filter(i => i.is_own);
+            if (this.inventoryIngredientSearch) {
+                const search = this.inventoryIngredientSearch.toLowerCase();
+                items = items.filter(i => i.name_de.toLowerCase().includes(search));
+            }
+            return items;
+        },
+
+        getSystemIngredients() {
+            let items = this.inventoryIngredientsList.filter(i => !i.is_own);
+            if (this.inventoryIngredientSearch) {
+                const search = this.inventoryIngredientSearch.toLowerCase();
+                items = items.filter(i => i.name_de.toLowerCase().includes(search));
+            }
+            return items;
+        },
+
+        filterInventoryIngredientsList() {
+            // Just triggers re-render via getOwnIngredients/getSystemIngredients
+            // The actual filtering happens in those methods
+        },
+
+        onIngredientSelect() {
+            // Called when dropdown selection changes
+            const id = this.inventoryForm.ingredient_id;
+            if (!id) return;
+
+            const ing = this.inventoryIngredientsList.find(i => i.id == id);
+            if (ing) {
+                this.inventoryForm.selected_name = ing.name_de;
+                this.inventoryForm.unit = ing.default_unit || 'g';
+            }
+        },
+
+        async searchInventoryIngredients() {
+            if (this.inventoryIngredientSearch.length < 2) {
+                this.inventorySearchResults = [];
+                return;
+            }
+
+            try {
+                const data = await this.api('/inventory/search-ingredients?q=' + encodeURIComponent(this.inventoryIngredientSearch));
+                if (data.success) {
+                    // Add is_own flag based on family_id
+                    this.inventorySearchResults = data.ingredients.map(i => ({
+                        ...i,
+                        is_own: i.family_id != null
+                    }));
+                }
+            } catch (e) {
+                console.error('Search error:', e);
+            }
+        },
+
+        selectInventoryIngredient(ing) {
+            this.inventoryForm.ingredient_id = ing.id;
+            this.inventoryForm.selected_name = ing.name_de;
+            this.inventoryForm.unit = ing.default_unit || 'g';
+            this.inventorySearchResults = [];
+            this.inventoryIngredientSearch = '';
+        },
+
+        async saveInventoryItem() {
+            if (!this.inventoryForm.ingredient_id) {
+                this.showToast('Bitte wähle eine Zutat aus', 'error');
+                return;
+            }
+
+            try {
+                const data = await this.api(`/inventory/${this.inventoryForm.ingredient_id}`, {
+                    method: 'PUT',
+                    body: {
+                        quantity: this.inventoryForm.quantity,
+                        unit: this.inventoryForm.unit,
+                        expires_at: this.inventoryForm.expires_at || null,
+                        storage_location: this.inventoryForm.storage_location,
+                    },
+                });
+
+                if (data.success) {
+                    this.showToast('Vorrat gespeichert', 'success');
+                    this.showInventoryModal = false;
+                    await this.loadInventory();
+                } else {
+                    this.showToast(data.error || 'Fehler beim Speichern', 'error');
+                }
+            } catch (e) {
+                this.showToast('Fehler beim Speichern', 'error');
+            }
+        },
+
+        async deleteInventoryItem(ingredientId) {
+            if (!confirm('Vorrat wirklich entfernen?')) return;
+
+            try {
+                const data = await this.api(`/inventory/${ingredientId}`, { method: 'DELETE' });
+                if (data.success) {
+                    this.showToast('Vorrat entfernt', 'success');
+                    await this.loadInventory();
+                } else {
+                    this.showToast(data.error || 'Fehler beim Löschen', 'error');
+                }
+            } catch (e) {
+                this.showToast('Fehler beim Löschen', 'error');
+            }
+        },
+
+        async generateFromLeftovers() {
+            if (this.inventory.length < 2) {
+                this.showToast('Mindestens 2 Zutaten benötigt', 'error');
+                return;
+            }
+
+            this.generatingFromLeftovers = true;
+
+            try {
+                // Build list of available ingredients with quantities
+                const availableIngredients = this.inventory.map(i => ({
+                    name: i.name_de,
+                    quantity: i.quantity,
+                    unit: i.unit,
+                    expires_soon: i.days_until_expiry !== null && i.days_until_expiry <= 3
+                }));
+
+                // Prioritize expiring items
+                const expiring = availableIngredients.filter(i => i.expires_soon);
+                const prompt = expiring.length > 0
+                    ? `Erstelle ein Rezept das PRIORITÄR diese bald ablaufenden Zutaten verwendet: ${expiring.map(i => i.name).join(', ')}. Weitere verfügbare Zutaten: ${availableIngredients.filter(i => !i.expires_soon).map(i => i.name).join(', ')}`
+                    : `Erstelle ein Rezept aus diesen verfügbaren Zutaten: ${availableIngredients.map(i => `${i.name} (${i.quantity}${i.unit})`).join(', ')}`;
+
+                const data = await this.api('/meal-plans/generate-from-leftovers', {
+                    method: 'POST',
+                    body: {
+                        ingredients: availableIngredients,
+                        prompt: prompt,
+                        profiles: this.profiles.map(p => ({ id: p.id, name: p.display_name, tdee: p.calculated_tdee }))
+                    }
+                });
+
+                if (data.success && data.recipe) {
+                    this.showToast('Rezept generiert: ' + data.recipe.name, 'success');
+                    // Optionally show the recipe or navigate
+                } else {
+                    this.showToast(data.error || 'Fehler bei der Generierung', 'error');
+                }
+            } catch (e) {
+                this.showToast('Fehler bei der Generierung', 'error');
+            } finally {
+                this.generatingFromLeftovers = false;
+            }
+        },
+
+        // ==========================================
+        // FAMILY TODOS
+        // ==========================================
+
+        async loadUpcomingTodos() {
+            try {
+                const data = await this.api('/todos/upcoming?limit=5');
+                if (data.success) {
+                    this.upcomingTodos = data.todos;
+                    this.todoStats = data.stats;
+                }
+            } catch (e) {
+                console.error('Error loading todos:', e);
+            }
+        },
+
+        async loadAllTodos() {
+            try {
+                const filter = this.todoFilter === 'all' ? '' : `?status=${this.todoFilter}`;
+                const data = await this.api('/todos' + filter);
+                if (data.success) {
+                    this.allTodos = data.todos;
+                    this.todoStats = data.stats;
+                }
+            } catch (e) {
+                this.showToast('Fehler beim Laden der Aufgaben', 'error');
+            }
+        },
+
+        openTodoModal(todo = null) {
+            if (todo) {
+                this.todoForm = {
+                    id: todo.id,
+                    title: todo.title,
+                    description: todo.description || '',
+                    priority: todo.priority,
+                    deadline: todo.deadline || '',
+                    assignee_ids: todo.assignees?.map(a => a.id) || [],
+                };
+            } else {
+                this.todoForm = {
+                    id: null,
+                    title: '',
+                    description: '',
+                    priority: 'medium',
+                    deadline: '',
+                    assignee_ids: [],
+                };
+            }
+            this.showTodoModal = true;
+        },
+
+        editTodo(todo) {
+            this.openTodoModal(todo);
+        },
+
+        async saveTodo() {
+            if (!this.todoForm.title.trim()) {
+                this.showToast('Titel erforderlich', 'error');
+                return;
+            }
+
+            this.todoSaving = true;
+            try {
+                const url = this.todoForm.id ? `/todos/${this.todoForm.id}` : '/todos';
+                const method = this.todoForm.id ? 'PUT' : 'POST';
+
+                const data = await this.api(url, {
+                    method,
+                    body: {
+                        title: this.todoForm.title,
+                        description: this.todoForm.description || null,
+                        priority: this.todoForm.priority,
+                        deadline: this.todoForm.deadline || null,
+                        assignee_ids: this.todoForm.assignee_ids,
+                    }
+                });
+
+                if (data.success) {
+                    this.showTodoModal = false;
+                    this.showToast(this.todoForm.id ? 'Aufgabe gespeichert!' : 'Aufgabe erstellt!', 'success');
+                    await this.loadUpcomingTodos();
+                    if (this.currentPage === 'todos') {
+                        await this.loadAllTodos();
+                    }
+                } else {
+                    this.showToast(data.error || 'Fehler beim Speichern', 'error');
+                }
+            } catch (e) {
+                this.showToast('Fehler beim Speichern', 'error');
+            } finally {
+                this.todoSaving = false;
+            }
+        },
+
+        async toggleTodoStatus(todo) {
+            // Cycle through: open -> in_progress -> done -> open
+            const nextStatus = {
+                'open': 'in_progress',
+                'in_progress': 'done',
+                'done': 'open',
+            };
+            const newStatus = nextStatus[todo.status] || 'open';
+
+            try {
+                const data = await this.api(`/todos/${todo.id}/status`, {
+                    method: 'PATCH',
+                    body: { status: newStatus }
+                });
+
+                if (data.success) {
+                    todo.status = newStatus;
+                    // Refresh stats
+                    await this.loadUpcomingTodos();
+                }
+            } catch (e) {
+                this.showToast('Fehler beim Aktualisieren', 'error');
+            }
+        },
+
+        async deleteTodo() {
+            if (!this.todoForm.id) return;
+
+            if (!confirm('Aufgabe wirklich löschen?')) return;
+
+            try {
+                const data = await this.api(`/todos/${this.todoForm.id}`, { method: 'DELETE' });
+                if (data.success) {
+                    this.showTodoModal = false;
+                    this.showToast('Aufgabe gelöscht', 'success');
+                    await this.loadUpcomingTodos();
+                    if (this.currentPage === 'todos') {
+                        await this.loadAllTodos();
+                    }
+                }
+            } catch (e) {
+                this.showToast('Fehler beim Löschen', 'error');
+            }
+        },
+
+        isOverdue(deadline) {
+            if (!deadline) return false;
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const deadlineDate = new Date(deadline);
+            return deadlineDate < today;
+        },
+
+        formatDeadline(deadline) {
+            if (!deadline) return '';
+            const date = new Date(deadline);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const tomorrow = new Date(today);
+            tomorrow.setDate(tomorrow.getDate() + 1);
+
+            const deadlineDate = new Date(deadline);
+            deadlineDate.setHours(0, 0, 0, 0);
+
+            if (deadlineDate.getTime() === today.getTime()) {
+                return 'Heute';
+            } else if (deadlineDate.getTime() === tomorrow.getTime()) {
+                return 'Morgen';
+            } else if (deadlineDate < today) {
+                const days = Math.floor((today - deadlineDate) / (1000 * 60 * 60 * 24));
+                return `${days} Tag${days > 1 ? 'e' : ''} überfällig`;
+            } else {
+                return date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+            }
+        },
+
+        isAssigned(profileId) {
+            return this.todoForm.assignee_ids.includes(profileId);
+        },
+
+        toggleAssignee(profileId) {
+            const idx = this.todoForm.assignee_ids.indexOf(profileId);
+            if (idx > -1) {
+                this.todoForm.assignee_ids.splice(idx, 1);
+            } else {
+                this.todoForm.assignee_ids.push(profileId);
+            }
+        },
+
         showToast(message, type = 'success') {
             this.toast = { show: true, message, type };
             setTimeout(() => {
@@ -2301,6 +4061,221 @@ function app() {
         },
     };
 }
+</script>
+
+<!-- Theme Toggle Script -->
+<script>
+    // Initialize theme from localStorage or system preference
+    (function() {
+        const saved = localStorage.getItem('theme');
+        if (saved) {
+            document.documentElement.setAttribute('data-theme', saved);
+        } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.setAttribute('data-theme', 'dark');
+        }
+    })();
+
+    function toggleTheme() {
+        const current = document.documentElement.getAttribute('data-theme');
+        const next = current === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('theme', next);
+    }
+</script>
+
+<style>
+    /* PWA Install Button in Header */
+    .pwa-header-install {
+        display: flex;
+        align-items: center;
+        padding: 8px 12px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        border-radius: 20px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        animation: pulsateInstall 2s ease-in-out infinite;
+        transition: all 0.3s ease;
+    }
+
+    .pwa-header-install:hover {
+        transform: scale(1.05);
+        box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+        animation: none;
+    }
+
+    @keyframes pulsateInstall {
+        0%, 100% {
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            transform: scale(1);
+        }
+        50% {
+            box-shadow: 0 4px 25px rgba(102, 126, 234, 0.7), 0 0 0 8px rgba(102, 126, 234, 0.1);
+            transform: scale(1.02);
+        }
+    }
+
+    .pwa-header-install i {
+        font-size: 14px;
+    }
+
+    /* iOS specific hint */
+    .pwa-ios-hint {
+        position: fixed;
+        top: 70px;
+        left: 16px;
+        right: 16px;
+        background: var(--bg-card, rgba(255, 255, 255, 0.95));
+        backdrop-filter: blur(20px);
+        border-radius: 16px;
+        padding: 16px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+        z-index: 9999;
+        animation: slideDownHint 0.4s ease-out;
+    }
+
+    @keyframes slideDownHint {
+        from { opacity: 0; transform: translateY(-10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .pwa-ios-hint p {
+        color: var(--text-primary, #1a1a2e);
+        font-size: 14px;
+        margin: 0;
+        line-height: 1.5;
+    }
+
+    .pwa-ios-hint .ios-icon {
+        display: inline-block;
+        width: 20px;
+        height: 20px;
+        background: #007AFF;
+        border-radius: 4px;
+        color: white;
+        text-align: center;
+        line-height: 20px;
+        font-size: 12px;
+        margin: 0 4px;
+        vertical-align: middle;
+    }
+</style>
+
+<script>
+    // PWA Install functionality
+    let deferredPrompt = null;
+    let installDismissed = sessionStorage.getItem('pwa-install-dismissed') === 'true';
+
+    // Check if already installed
+    function isAppInstalled() {
+        return window.matchMedia('(display-mode: standalone)').matches ||
+               window.navigator.standalone === true ||
+               document.referrer.includes('android-app://');
+    }
+
+    // Show install button
+    function showInstallButton() {
+        const btn = document.getElementById('pwa-install-header-btn');
+        if (btn) btn.style.display = 'flex';
+    }
+
+    // Hide install button
+    function hideInstallButton() {
+        const btn = document.getElementById('pwa-install-header-btn');
+        if (btn) btn.style.display = 'none';
+    }
+
+    // Listen for beforeinstallprompt
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+
+        if (!installDismissed && !isAppInstalled()) {
+            setTimeout(() => {
+                showInstallButton();
+            }, 2000); // Show after 2 seconds
+        }
+    });
+
+    // Install the PWA
+    async function installPWA() {
+        if (!deferredPrompt) {
+            // For iOS - show instructions
+            if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
+                showIOSInstallHint();
+            }
+            return;
+        }
+
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+
+        if (outcome === 'accepted') {
+            console.log('PWA installed');
+            hideInstallButton();
+        }
+
+        deferredPrompt = null;
+    }
+
+    // Show iOS install instructions
+    function showIOSInstallHint() {
+        if (document.querySelector('.pwa-ios-hint')) return;
+
+        const hint = document.createElement('div');
+        hint.className = 'pwa-ios-hint';
+        hint.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 8px;">
+                <strong style="color: var(--text-primary, #1a1a2e);">App installieren</strong>
+                <button onclick="this.parentElement.parentElement.remove()"
+                        style="background: none; border: none; font-size: 18px; cursor: pointer; color: var(--text-muted, #6b7280);">
+                    &times;
+                </button>
+            </div>
+            <p>
+                Tippe auf <span class="ios-icon"><i class="fas fa-share"></i></span> und dann auf
+                <strong>"Zum Home-Bildschirm"</strong>, um die App zu installieren.
+            </p>
+        `;
+        document.body.appendChild(hint);
+
+        // Auto-hide after 10 seconds
+        setTimeout(() => hint.remove(), 10000);
+    }
+
+    // Show iOS hint for Safari users (no beforeinstallprompt event)
+    if (/iPad|iPhone|iPod/.test(navigator.userAgent) && !isAppInstalled() && !installDismissed) {
+        // Check if it's Safari
+        const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+        if (isSafari) {
+            setTimeout(() => {
+                showInstallButton();
+            }, 2000);
+        }
+    }
+
+    // Hide button if app gets installed
+    window.addEventListener('appinstalled', () => {
+        console.log('PWA was installed');
+        hideInstallButton();
+        deferredPrompt = null;
+    });
+
+    // Register Service Worker
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('/sw.js')
+                .then((registration) => {
+                    console.log('SW registered:', registration.scope);
+                })
+                .catch((error) => {
+                    console.log('SW registration failed:', error);
+                });
+        });
+    }
 </script>
 
 </body>

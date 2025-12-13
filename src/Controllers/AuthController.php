@@ -109,7 +109,7 @@ class AuthController
             // Send verification email immediately
             $verificationUrl = $this->config['app']['url'] . '/verify?token=' . $user['verification_token'];
             $emailHtml = $this->emailService->generateWelcomeEmail($data['display_name'], $verificationUrl);
-            $this->emailService->sendAndLog($data['email'], 'Willkommen bei FamilyMeal - Bitte bestätige deine E-Mail', $emailHtml, 'welcome', $userId);
+            $this->emailService->sendAndLog($data['email'], 'Willkommen bei Super Family - Bitte bestätige deine E-Mail', $emailHtml, 'welcome', $userId);
 
             // Generate token
             $token = AuthMiddleware::generateToken([
@@ -252,7 +252,7 @@ class AuthController
             $token = $this->userModel->createPasswordResetToken($user['id']);
             $resetUrl = $this->config['app']['url'] . '/reset-password?token=' . $token;
             $emailHtml = $this->emailService->generatePasswordResetEmail($resetUrl);
-            $this->emailService->sendAndLog($email, 'Passwort zurücksetzen - FamilyMeal', $emailHtml, 'password_reset', $user['id']);
+            $this->emailService->sendAndLog($email, 'Passwort zurücksetzen - Super Family', $emailHtml, 'password_reset', $user['id']);
         }
 
         return $this->json($response, [
@@ -338,7 +338,7 @@ class AuthController
 
             $verificationUrl = $this->config['app']['url'] . '/verify?token=' . $newToken;
             $emailHtml = $this->emailService->generateVerificationEmail($verificationUrl);
-            $this->emailService->sendAndLog($email, 'E-Mail bestätigen - FamilyMeal', $emailHtml, 'verification', $user['id']);
+            $this->emailService->sendAndLog($email, 'E-Mail bestätigen - Super Family', $emailHtml, 'verification', $user['id']);
         }
 
         return $this->json($response, [

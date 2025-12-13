@@ -1,0 +1,944 @@
+<?php
+/**
+ * FamilyMeal API - Entry Point
+ */
+
+require __DIR__ . '/vendor/autoload.php';
+
+use Slim\Factory\AppFactory;
+use Slim\Routing\RouteCollectorProxy;
+use App\Middleware\AuthMiddleware;
+use App\Controllers\AuthController;
+use App\Controllers\ProfileController;
+use App\Controllers\MealPlanController;
+use App\Controllers\PaymentController;
+use App\Controllers\FamilyTodoController;
+
+// Load config
+$config = require __DIR__ . '/config/config.php';
+if (file_exists(__DIR__ . '/config/config.local.php')) {
+    $localConfig = require __DIR__ . '/config/config.local.php';
+    $config = array_replace_recursive($config, $localConfig);
+}
+
+// Set timezone
+date_default_timezone_set($config['app']['timezone'] ?? 'Europe/Berlin');
+
+// Database connection
+$dbPath = $config['database']['path'];
+$dbDir = dirname($dbPath);
+
+if (!is_dir($dbDir)) {
+    mkdir($dbDir, 0755, true);
+}
+
+$db = new PDO('sqlite:' . $dbPath);
+$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+$db->exec('PRAGMA foreign_keys = ON');
+
+// Initialize database if needed
+if (!file_exists($dbPath) || filesize($dbPath) === 0) {
+    $schema = file_get_contents(__DIR__ . '/database/schema.sql');
+    $db->exec($schema);
+}
+
+// Auto-run migrations
+require_once __DIR__ . '/scripts/migrate.php';
+
+// Create Slim app
+$app = AppFactory::create();
+
+// Add error middleware
+$app->addErrorMiddleware($config['app']['debug'], true, true);
+
+// Add body parsing middleware
+$app->addBodyParsingMiddleware();
+
+// CORS middleware
+$app->add(function ($request, $handler) {
+    $response = $handler->handle($request);
+    return $response
+        ->withHeader('Access-Control-Allow-Origin', '*')
+        ->withHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+        ->withHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+});
+
+// Handle preflight
+$app->options('/{routes:.+}', function ($request, $response) {
+    return $response;
+});
+
+// Initialize controllers
+$authController = new AuthController($db, $config);
+$profileController = new ProfileController($db, $config);
+$mealPlanController = new MealPlanController($db, $config);
+$paymentController = new PaymentController($db, $config);
+$familyTodoController = new FamilyTodoController($db, $config);
+
+// Auth middleware
+$authMiddleware = new AuthMiddleware($config);
+
+// ==========================================
+// PUBLIC ROUTES
+// ==========================================
+
+$app->get('/', function ($request, $response) {
+    $response->getBody()->write(json_encode([
+        'name' => 'FamilyMeal API',
+        'version' => '1.0.0',
+        'status' => 'running',
+    ]));
+    return $response->withHeader('Content-Type', 'application/json');
+});
+
+// Auth routes (public)
+$app->post('/api/auth/register', [$authController, 'register']);
+$app->post('/api/auth/login', [$authController, 'login']);
+$app->get('/api/auth/verify', [$authController, 'verifyEmail']);
+$app->post('/api/auth/forgot-password', [$authController, 'forgotPassword']);
+$app->post('/api/auth/reset-password', [$authController, 'resetPassword']);
+$app->post('/api/auth/resend-verification', [$authController, 'resendVerification']);
+$app->post('/api/auth/check-password', [$authController, 'checkPasswordStrength']);
+
+// Stripe webhook (public, but verified via signature)
+$app->post('/api/webhooks/stripe', [$paymentController, 'webhook']);
+
+// Payment plans (public)
+$app->get('/api/plans', [$paymentController, 'plans']);
+
+// TEMP: Send email as public route for testing
+$app->post('/api/send-email-test', function ($request, $response) use ($mealPlanController, $config) {
+    // Manual auth check
+    $authHeader = $request->getHeader('Authorization')[0] ?? '';
+    $token = str_replace('Bearer ', '', $authHeader);
+
+    try {
+        $decoded = \Firebase\JWT\JWT::decode(
+            $token,
+            new \Firebase\JWT\Key($config['jwt']['secret'], $config['jwt']['algorithm'])
+        );
+        $request = $request->withAttribute('user_id', $decoded->user_id ?? null);
+        $request = $request->withAttribute('family_id', $decoded->family_id ?? null);
+        return $mealPlanController->sendPlanEmail($request, $response);
+    } catch (\Exception $e) {
+        $response->getBody()->write(json_encode(['success' => false, 'error' => 'Auth failed: ' . $e->getMessage()]));
+        return $response->withStatus(401)->withHeader('Content-Type', 'application/json');
+    }
+});
+
+// ==========================================
+// PROTECTED ROUTES (require auth)
+// ==========================================
+
+$app->group('/api', function (RouteCollectorProxy $group) use (
+    $authController,
+    $profileController,
+    $mealPlanController,
+    $paymentController,
+    $familyTodoController
+) {
+    // Current user
+    $group->get('/auth/me', [$authController, 'me']);
+    $group->post('/auth/change-password', [$authController, 'changePassword']);
+
+    // Profiles
+    $group->get('/profiles', [$profileController, 'index']);
+    $group->post('/profiles', [$profileController, 'create']);
+    $group->get('/profiles/{id}', [$profileController, 'show']);
+    $group->put('/profiles/{id}', [$profileController, 'update']);
+    $group->delete('/profiles/{id}', [$profileController, 'delete']);
+
+    // Profile preferences
+    $group->post('/profiles/{id}/preferences/ingredient', [$profileController, 'setIngredientPreference']);
+    $group->post('/profiles/{id}/preferences/category', [$profileController, 'setCategoryPreference']);
+    $group->post('/profiles/{id}/preferences/bulk', [$profileController, 'setBulkPreferences']);
+
+    // Profile weight
+    $group->get('/profiles/{id}/weight', [$profileController, 'weightHistory']);
+    $group->post('/profiles/{id}/weight', [$profileController, 'recordWeight']);
+
+    // Meal Plans
+    $group->post('/meal-plans/generate', [$mealPlanController, 'generate']);
+    $group->post('/meal-plans/generate-from-leftovers', [$mealPlanController, 'generateFromLeftovers']);
+    $group->get('/meal-plans/current', [$mealPlanController, 'current']);
+    $group->get('/meal-plans/history', [$mealPlanController, 'history']);
+    $group->get('/meal-plans/{id}', [$mealPlanController, 'show']);
+    $group->post('/meal-plans/{id}/activate', [$mealPlanController, 'activate']);
+    $group->post('/meal-plans/{id}/rate', [$mealPlanController, 'rate']);
+    $group->post('/meal-plans/{id}/send-email', [$mealPlanController, 'sendEmail']);
+    $group->get('/meal-plans/{id}/shopping-list', [$mealPlanController, 'generateShoppingList']);
+    $group->post('/meal-plans/items/{item_id}/cooked', [$mealPlanController, 'markCooked']);
+
+    // Payments
+    $group->get('/subscription/status', [$paymentController, 'status']);
+    $group->post('/subscription/checkout', [$paymentController, 'createCheckout']);
+    $group->post('/subscription/portal', [$paymentController, 'createPortal']);
+    $group->post('/subscription/cancel', [$paymentController, 'cancel']);
+    $group->get('/payments/history', [$paymentController, 'history']);
+
+    // Send email with meal plan or shopping list
+    $group->post('/send-email', [$mealPlanController, 'sendPlanEmail']);
+
+    // Family Todos
+    $group->get('/todos', [$familyTodoController, 'index']);
+    $group->get('/todos/upcoming', [$familyTodoController, 'upcoming']);
+    $group->post('/todos', [$familyTodoController, 'create']);
+    $group->get('/todos/{id}', [$familyTodoController, 'show']);
+    $group->put('/todos/{id}', [$familyTodoController, 'update']);
+    $group->patch('/todos/{id}/status', [$familyTodoController, 'updateStatus']);
+    $group->delete('/todos/{id}', [$familyTodoController, 'delete']);
+
+    // Day Plans (for loading week from database)
+    $group->get('/meal-plans/day-plans', [$mealPlanController, 'getDayPlans']);
+
+})->add($authMiddleware);
+
+// ==========================================
+// FAMILY SETTINGS (protected inline)
+// ==========================================
+
+$app->get('/api/family/settings', function ($request, $response) use ($db, $config) {
+    // Manual auth check
+    $authHeader = $request->getHeader('Authorization')[0] ?? '';
+    $token = str_replace('Bearer ', '', $authHeader);
+
+    try {
+        $decoded = \Firebase\JWT\JWT::decode(
+            $token,
+            new \Firebase\JWT\Key($config['jwt']['secret'], $config['jwt']['algorithm'])
+        );
+        $familyId = $decoded->family_id ?? null;
+
+        if (!$familyId) {
+            throw new \Exception('No family_id');
+        }
+
+        // Ensure table exists
+        $db->exec("
+            CREATE TABLE IF NOT EXISTS family_meal_settings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                family_id INTEGER NOT NULL UNIQUE,
+                daily_budget REAL DEFAULT 15.00,
+                meal_plan_matrix TEXT DEFAULT '{}',
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE
+            )
+        ");
+
+        $stmt = $db->prepare("SELECT * FROM family_meal_settings WHERE family_id = ?");
+        $stmt->execute([$familyId]);
+        $settings = $stmt->fetch();
+
+        if (!$settings) {
+            $result = [
+                'family_id' => $familyId,
+                'daily_budget' => 15.00,
+                'meal_plan_matrix' => []
+            ];
+        } else {
+            $result = [
+                'family_id' => (int) $settings['family_id'],
+                'daily_budget' => (float) $settings['daily_budget'],
+                'meal_plan_matrix' => json_decode($settings['meal_plan_matrix'], true) ?: []
+            ];
+        }
+
+        $response->getBody()->write(json_encode(['success' => true, 'settings' => $result]));
+        return $response->withHeader('Content-Type', 'application/json');
+
+    } catch (\Exception $e) {
+        $response->getBody()->write(json_encode(['success' => false, 'error' => $e->getMessage()]));
+        return $response->withStatus(401)->withHeader('Content-Type', 'application/json');
+    }
+});
+
+$app->post('/api/family/settings', function ($request, $response) use ($db, $config) {
+    // Manual auth check
+    $authHeader = $request->getHeader('Authorization')[0] ?? '';
+    $token = str_replace('Bearer ', '', $authHeader);
+
+    try {
+        $decoded = \Firebase\JWT\JWT::decode(
+            $token,
+            new \Firebase\JWT\Key($config['jwt']['secret'], $config['jwt']['algorithm'])
+        );
+        $familyId = $decoded->family_id ?? null;
+
+        if (!$familyId) {
+            throw new \Exception('No family_id');
+        }
+
+        $input = $request->getParsedBody();
+
+        // Ensure table exists
+        $db->exec("
+            CREATE TABLE IF NOT EXISTS family_meal_settings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                family_id INTEGER NOT NULL UNIQUE,
+                daily_budget REAL DEFAULT 15.00,
+                meal_plan_matrix TEXT DEFAULT '{}',
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE
+            )
+        ");
+
+        $dailyBudget = isset($input['daily_budget']) ? (float) $input['daily_budget'] : null;
+        $mealPlanMatrix = isset($input['meal_plan_matrix']) ? $input['meal_plan_matrix'] : null;
+
+        // Check if exists
+        $stmt = $db->prepare("SELECT id FROM family_meal_settings WHERE family_id = ?");
+        $stmt->execute([$familyId]);
+        $existing = $stmt->fetch();
+
+        if ($existing) {
+            $updates = [];
+            $params = [];
+
+            if ($dailyBudget !== null) {
+                $updates[] = "daily_budget = ?";
+                $params[] = max(5, min(100, $dailyBudget));
+            }
+            if ($mealPlanMatrix !== null) {
+                $updates[] = "meal_plan_matrix = ?";
+                $params[] = json_encode($mealPlanMatrix);
+            }
+
+            if (!empty($updates)) {
+                $updates[] = "updated_at = CURRENT_TIMESTAMP";
+                $params[] = $familyId;
+                $sql = "UPDATE family_meal_settings SET " . implode(", ", $updates) . " WHERE family_id = ?";
+                $stmt = $db->prepare($sql);
+                $stmt->execute($params);
+            }
+        } else {
+            $stmt = $db->prepare("INSERT INTO family_meal_settings (family_id, daily_budget, meal_plan_matrix) VALUES (?, ?, ?)");
+            $stmt->execute([
+                $familyId,
+                $dailyBudget !== null ? max(5, min(100, $dailyBudget)) : 15.00,
+                $mealPlanMatrix !== null ? json_encode($mealPlanMatrix) : '{}'
+            ]);
+        }
+
+        $response->getBody()->write(json_encode(['success' => true, 'message' => 'Settings saved']));
+        return $response->withHeader('Content-Type', 'application/json');
+
+    } catch (\Exception $e) {
+        $response->getBody()->write(json_encode(['success' => false, 'error' => $e->getMessage()]));
+        return $response->withStatus(401)->withHeader('Content-Type', 'application/json');
+    }
+});
+
+// Week plan from generated_day_plans
+$app->get('/api/family/week-plan', function ($request, $response) use ($db, $config) {
+    // Manual auth check
+    $authHeader = $request->getHeader('Authorization')[0] ?? '';
+    $token = str_replace('Bearer ', '', $authHeader);
+
+    try {
+        $decoded = \Firebase\JWT\JWT::decode(
+            $token,
+            new \Firebase\JWT\Key($config['jwt']['secret'], $config['jwt']['algorithm'])
+        );
+        $familyId = $decoded->family_id ?? null;
+
+        if (!$familyId) {
+            throw new \Exception('No family_id');
+        }
+
+        $params = $request->getQueryParams();
+        $weekStart = $params['week_start'] ?? date('Y-m-d', strtotime('monday this week'));
+        $weekEnd = date('Y-m-d', strtotime($weekStart . ' +6 days'));
+
+        $stmt = $db->prepare("
+            SELECT id, plan_date, plan_data, generation_time_ms, created_at
+            FROM generated_day_plans
+            WHERE family_id = :family_id
+              AND plan_date >= :week_start
+              AND plan_date <= :week_end
+            ORDER BY plan_date ASC
+        ");
+        $stmt->execute([
+            'family_id' => $familyId,
+            'week_start' => $weekStart,
+            'week_end' => $weekEnd
+        ]);
+
+        $dayPlans = $stmt->fetchAll();
+        $days = [];
+
+        foreach ($dayPlans as $row) {
+            $planData = json_decode($row['plan_data'], true);
+            if ($planData) {
+                $planData['id'] = $row['id'];
+                $planData['generated_at'] = $row['created_at'];
+                $days[] = $planData;
+            }
+        }
+
+        $response->getBody()->write(json_encode([
+            'success' => true,
+            'week_start' => $weekStart,
+            'week_end' => $weekEnd,
+            'days_count' => count($days),
+            'days' => $days
+        ], JSON_UNESCAPED_UNICODE));
+        return $response->withHeader('Content-Type', 'application/json');
+
+    } catch (\Exception $e) {
+        $response->getBody()->write(json_encode(['success' => false, 'error' => $e->getMessage()]));
+        return $response->withStatus(401)->withHeader('Content-Type', 'application/json');
+    }
+});
+
+// ==========================================
+// INGREDIENT & RECIPE DATA (protected)
+// ==========================================
+
+$app->group('/api/data', function (RouteCollectorProxy $group) use ($db) {
+    // Get ingredient categories
+    $group->get('/categories', function ($request, $response) use ($db) {
+        $stmt = $db->query("SELECT * FROM ingredient_categories ORDER BY sort_order");
+        $categories = $stmt->fetchAll();
+
+        $response->getBody()->write(json_encode(['success' => true, 'categories' => $categories]));
+        return $response->withHeader('Content-Type', 'application/json');
+    });
+
+    // Get ingredients (with search)
+    $group->get('/ingredients', function ($request, $response) use ($db) {
+        $params = $request->getQueryParams();
+        $search = $params['search'] ?? '';
+        $categoryId = $params['category_id'] ?? null;
+        $limit = min(500, (int) ($params['limit'] ?? 50));
+
+        $sql = "SELECT i.*, ic.name_de as category_name
+                FROM ingredients i
+                JOIN ingredient_categories ic ON ic.id = i.category_id
+                WHERE i.is_active = 1";
+        $bindings = [];
+
+        if ($search) {
+            $sql .= " AND (i.name_de LIKE :search OR i.aliases LIKE :search)";
+            $bindings['search'] = "%{$search}%";
+        }
+        if ($categoryId) {
+            $sql .= " AND i.category_id = :category_id";
+            $bindings['category_id'] = $categoryId;
+        }
+
+        $sql .= " ORDER BY i.name_de LIMIT {$limit}";
+
+        $stmt = $db->prepare($sql);
+        $stmt->execute($bindings);
+        $ingredients = $stmt->fetchAll();
+
+        $response->getBody()->write(json_encode(['success' => true, 'ingredients' => $ingredients]));
+        return $response->withHeader('Content-Type', 'application/json');
+    });
+
+    // Search recipes
+    $group->get('/recipes', function ($request, $response) use ($db) {
+        $params = $request->getQueryParams();
+        $search = $params['search'] ?? '';
+        $mealType = $params['meal_type'] ?? null;
+        $limit = min(50, (int) ($params['limit'] ?? 20));
+
+        $sql = "SELECT * FROM recipes WHERE is_active = 1 AND is_approved = 1";
+        $bindings = [];
+
+        if ($search) {
+            $sql .= " AND (name_de LIKE :search OR description_de LIKE :search)";
+            $bindings['search'] = "%{$search}%";
+        }
+        if ($mealType) {
+            $sql .= " AND meal_type = :meal_type";
+            $bindings['meal_type'] = $mealType;
+        }
+
+        $sql .= " ORDER BY name_de LIMIT {$limit}";
+
+        $stmt = $db->prepare($sql);
+        $stmt->execute($bindings);
+        $recipes = $stmt->fetchAll();
+
+        $response->getBody()->write(json_encode(['success' => true, 'recipes' => $recipes]));
+        return $response->withHeader('Content-Type', 'application/json');
+    });
+
+    // Get single recipe with ingredients
+    $group->get('/recipes/{id}', function ($request, $response, array $args) use ($db) {
+        $recipeId = (int) $args['id'];
+
+        $stmt = $db->prepare("SELECT * FROM recipes WHERE id = :id AND is_active = 1");
+        $stmt->execute(['id' => $recipeId]);
+        $recipe = $stmt->fetch();
+
+        if (!$recipe) {
+            $response->getBody()->write(json_encode(['success' => false, 'error' => 'Nicht gefunden']));
+            return $response->withStatus(404)->withHeader('Content-Type', 'application/json');
+        }
+
+        // Get ingredients
+        $stmt = $db->prepare("
+            SELECT ri.*, i.name_de, i.calories_per_100g, ic.name_de as category
+            FROM recipe_ingredients ri
+            JOIN ingredients i ON i.id = ri.ingredient_id
+            JOIN ingredient_categories ic ON ic.id = i.category_id
+            WHERE ri.recipe_id = :recipe_id
+            ORDER BY ri.sort_order
+        ");
+        $stmt->execute(['recipe_id' => $recipeId]);
+        $recipe['ingredients'] = $stmt->fetchAll();
+
+        // Get tags
+        $stmt = $db->prepare("SELECT tag FROM recipe_tags WHERE recipe_id = :recipe_id");
+        $stmt->execute(['recipe_id' => $recipeId]);
+        $recipe['tags'] = array_column($stmt->fetchAll(), 'tag');
+
+        $response->getBody()->write(json_encode(['success' => true, 'recipe' => $recipe]));
+        return $response->withHeader('Content-Type', 'application/json');
+    });
+})->add($authMiddleware);
+
+// ==========================================
+// FAMILY INGREDIENTS & RECIPES (CRUD)
+// ==========================================
+
+$app->group('/api/my', function (RouteCollectorProxy $group) use ($db) {
+
+    // ----- INGREDIENTS -----
+
+    // List family's ingredients (+ system)
+    $group->get('/ingredients', function ($request, $response) use ($db) {
+        $familyId = $request->getAttribute('family_id');
+        $params = $request->getQueryParams();
+        $onlyMine = ($params['only_mine'] ?? '') === '1';
+
+        $sql = "SELECT i.*, ic.name_de as category_name,
+                       CASE WHEN i.family_id IS NULL THEN 0 ELSE 1 END as is_editable
+                FROM ingredients i
+                JOIN ingredient_categories ic ON ic.id = i.category_id
+                WHERE i.is_active = 1";
+
+        if ($onlyMine) {
+            $sql .= " AND i.family_id = :family_id";
+        } else {
+            $sql .= " AND (i.family_id IS NULL OR i.family_id = :family_id)";
+        }
+        $sql .= " ORDER BY i.family_id DESC, i.name_de LIMIT 500";
+
+        $stmt = $db->prepare($sql);
+        $stmt->execute(['family_id' => $familyId]);
+        $ingredients = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $response->getBody()->write(json_encode(['success' => true, 'ingredients' => $ingredients]));
+        return $response->withHeader('Content-Type', 'application/json');
+    });
+
+    // Create family ingredient
+    $group->post('/ingredients', function ($request, $response) use ($db) {
+        $familyId = $request->getAttribute('family_id');
+        $data = $request->getParsedBody();
+
+        if (empty($data['name_de'])) {
+            $response->getBody()->write(json_encode(['success' => false, 'error' => 'Name erforderlich']));
+            return $response->withStatus(400)->withHeader('Content-Type', 'application/json');
+        }
+
+        $stmt = $db->prepare("
+            INSERT INTO ingredients (
+                family_id, category_id, name, name_de,
+                calories_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
+                avg_price_per_unit, default_unit, is_active
+            ) VALUES (
+                :family_id, :category_id, :name, :name_de,
+                :calories, :protein, :carbs, :fat,
+                :price, :unit, 1
+            )
+        ");
+
+        $stmt->execute([
+            'family_id' => $familyId,
+            'category_id' => $data['category_id'] ?? 1,
+            'name' => $data['name_de'],
+            'name_de' => $data['name_de'],
+            'calories' => $data['calories_per_100g'] ?? 0,
+            'protein' => $data['protein_per_100g'] ?? 0,
+            'carbs' => $data['carbs_per_100g'] ?? 0,
+            'fat' => $data['fat_per_100g'] ?? 0,
+            'price' => $data['avg_price_per_unit'] ?? 0,
+            'unit' => $data['default_unit'] ?? 'g'
+        ]);
+
+        $id = $db->lastInsertId();
+        $response->getBody()->write(json_encode(['success' => true, 'id' => $id]));
+        return $response->withHeader('Content-Type', 'application/json');
+    });
+
+    // Update family ingredient
+    $group->put('/ingredients/{id}', function ($request, $response, array $args) use ($db) {
+        $familyId = $request->getAttribute('family_id');
+        $id = (int) $args['id'];
+        $data = $request->getParsedBody();
+
+        // Check ownership
+        $stmt = $db->prepare("SELECT family_id FROM ingredients WHERE id = ?");
+        $stmt->execute([$id]);
+        $ing = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$ing || $ing['family_id'] != $familyId) {
+            $response->getBody()->write(json_encode(['success' => false, 'error' => 'Nicht berechtigt']));
+            return $response->withStatus(403)->withHeader('Content-Type', 'application/json');
+        }
+
+        $stmt = $db->prepare("
+            UPDATE ingredients SET
+                name_de = :name_de, name = :name_de, category_id = :category_id,
+                calories_per_100g = :calories, protein_per_100g = :protein,
+                carbs_per_100g = :carbs, fat_per_100g = :fat,
+                avg_price_per_unit = :price, default_unit = :unit
+            WHERE id = :id AND family_id = :family_id
+        ");
+
+        $stmt->execute([
+            'id' => $id,
+            'family_id' => $familyId,
+            'name_de' => $data['name_de'],
+            'category_id' => $data['category_id'] ?? 1,
+            'calories' => $data['calories_per_100g'] ?? 0,
+            'protein' => $data['protein_per_100g'] ?? 0,
+            'carbs' => $data['carbs_per_100g'] ?? 0,
+            'fat' => $data['fat_per_100g'] ?? 0,
+            'price' => $data['avg_price_per_unit'] ?? 0,
+            'unit' => $data['default_unit'] ?? 'g'
+        ]);
+
+        $response->getBody()->write(json_encode(['success' => true]));
+        return $response->withHeader('Content-Type', 'application/json');
+    });
+
+    // Delete family ingredient
+    $group->delete('/ingredients/{id}', function ($request, $response, array $args) use ($db) {
+        $familyId = $request->getAttribute('family_id');
+        $id = (int) $args['id'];
+
+        $stmt = $db->prepare("DELETE FROM ingredients WHERE id = ? AND family_id = ?");
+        $stmt->execute([$id, $familyId]);
+
+        if ($stmt->rowCount() === 0) {
+            $response->getBody()->write(json_encode(['success' => false, 'error' => 'Nicht gefunden oder nicht berechtigt']));
+            return $response->withStatus(404)->withHeader('Content-Type', 'application/json');
+        }
+
+        $response->getBody()->write(json_encode(['success' => true]));
+        return $response->withHeader('Content-Type', 'application/json');
+    });
+
+    // ----- RECIPES -----
+
+    // List family's recipes (+ system)
+    $group->get('/recipes', function ($request, $response) use ($db) {
+        $familyId = $request->getAttribute('family_id');
+        $params = $request->getQueryParams();
+        $onlyMine = ($params['only_mine'] ?? '') === '1';
+
+        $sql = "SELECT r.*,
+                       CASE WHEN r.family_id IS NULL THEN 0 ELSE 1 END as is_editable
+                FROM recipes r
+                WHERE r.is_active = 1";
+
+        if ($onlyMine) {
+            $sql .= " AND r.family_id = :family_id";
+        } else {
+            $sql .= " AND (r.family_id IS NULL OR r.family_id = :family_id)";
+        }
+        $sql .= " ORDER BY r.family_id DESC, r.name_de LIMIT 100";
+
+        $stmt = $db->prepare($sql);
+        $stmt->execute(['family_id' => $familyId]);
+        $recipes = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $response->getBody()->write(json_encode(['success' => true, 'recipes' => $recipes]));
+        return $response->withHeader('Content-Type', 'application/json');
+    });
+
+    // Create family recipe
+    $group->post('/recipes', function ($request, $response) use ($db) {
+        $familyId = $request->getAttribute('family_id');
+        $data = $request->getParsedBody();
+
+        if (empty($data['name_de'])) {
+            $response->getBody()->write(json_encode(['success' => false, 'error' => 'Name erforderlich']));
+            return $response->withStatus(400)->withHeader('Content-Type', 'application/json');
+        }
+
+        $stmt = $db->prepare("
+            INSERT INTO recipes (
+                family_id, name, name_de, description_de, meal_type,
+                prep_time_min, cook_time_min, total_time_min,
+                calories_per_serving, base_servings,
+                is_active, is_approved
+            ) VALUES (
+                :family_id, :name, :name_de, :desc, :meal_type,
+                :prep, :cook, :total,
+                :calories, :servings,
+                1, 1
+            )
+        ");
+
+        $prep = $data['prep_time_min'] ?? 15;
+        $cook = $data['cook_time_min'] ?? 15;
+
+        $stmt->execute([
+            'family_id' => $familyId,
+            'name' => $data['name_de'],
+            'name_de' => $data['name_de'],
+            'desc' => $data['description_de'] ?? '',
+            'meal_type' => $data['meal_type'] ?? 'lunch',
+            'prep' => $prep,
+            'cook' => $cook,
+            'total' => $prep + $cook,
+            'calories' => $data['calories_per_serving'] ?? 0,
+            'servings' => $data['base_servings'] ?? 4
+        ]);
+
+        $id = $db->lastInsertId();
+        $response->getBody()->write(json_encode(['success' => true, 'id' => $id]));
+        return $response->withHeader('Content-Type', 'application/json');
+    });
+
+    // Update family recipe
+    $group->put('/recipes/{id}', function ($request, $response, array $args) use ($db) {
+        $familyId = $request->getAttribute('family_id');
+        $id = (int) $args['id'];
+        $data = $request->getParsedBody();
+
+        // Check ownership
+        $stmt = $db->prepare("SELECT family_id FROM recipes WHERE id = ?");
+        $stmt->execute([$id]);
+        $recipe = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$recipe || $recipe['family_id'] != $familyId) {
+            $response->getBody()->write(json_encode(['success' => false, 'error' => 'Nicht berechtigt']));
+            return $response->withStatus(403)->withHeader('Content-Type', 'application/json');
+        }
+
+        $prep = $data['prep_time_min'] ?? 15;
+        $cook = $data['cook_time_min'] ?? 15;
+
+        $stmt = $db->prepare("
+            UPDATE recipes SET
+                name_de = :name_de, name = :name_de, description_de = :desc,
+                meal_type = :meal_type, prep_time_min = :prep, cook_time_min = :cook,
+                total_time_min = :total, calories_per_serving = :calories,
+                base_servings = :servings
+            WHERE id = :id AND family_id = :family_id
+        ");
+
+        $stmt->execute([
+            'id' => $id,
+            'family_id' => $familyId,
+            'name_de' => $data['name_de'],
+            'desc' => $data['description_de'] ?? '',
+            'meal_type' => $data['meal_type'] ?? 'lunch',
+            'prep' => $prep,
+            'cook' => $cook,
+            'total' => $prep + $cook,
+            'calories' => $data['calories_per_serving'] ?? 0,
+            'servings' => $data['base_servings'] ?? 4
+        ]);
+
+        $response->getBody()->write(json_encode(['success' => true]));
+        return $response->withHeader('Content-Type', 'application/json');
+    });
+
+    // Delete family recipe
+    $group->delete('/recipes/{id}', function ($request, $response, array $args) use ($db) {
+        $familyId = $request->getAttribute('family_id');
+        $id = (int) $args['id'];
+
+        $stmt = $db->prepare("DELETE FROM recipes WHERE id = ? AND family_id = ?");
+        $stmt->execute([$id, $familyId]);
+
+        if ($stmt->rowCount() === 0) {
+            $response->getBody()->write(json_encode(['success' => false, 'error' => 'Nicht gefunden oder nicht berechtigt']));
+            return $response->withStatus(404)->withHeader('Content-Type', 'application/json');
+        }
+
+        $response->getBody()->write(json_encode(['success' => true]));
+        return $response->withHeader('Content-Type', 'application/json');
+    });
+
+})->add($authMiddleware);
+
+// ==================== INVENTORY / LEFTOVERS ====================
+$app->group('/api/inventory', function (RouteCollectorProxy $group) use ($db) {
+
+    // Get all inventory items for family
+    $group->get('', function ($request, $response) use ($db) {
+        $familyId = $request->getAttribute('family_id');
+
+        $sql = "SELECT inv.*, i.name_de, i.calories_per_100g, i.protein_per_100g,
+                       i.carbs_per_100g, i.fat_per_100g, ic.name_de as category_name, ic.icon as category_icon
+                FROM inventory inv
+                JOIN ingredients i ON i.id = inv.ingredient_id
+                LEFT JOIN ingredient_categories ic ON ic.id = i.category_id
+                WHERE inv.family_id = :family_id AND inv.quantity > 0
+                ORDER BY inv.expires_at ASC NULLS LAST, i.name_de";
+
+        $stmt = $db->prepare($sql);
+        $stmt->execute(['family_id' => $familyId]);
+        $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        // Calculate days until expiration
+        $today = new DateTime();
+        foreach ($items as &$item) {
+            if ($item['expires_at']) {
+                $expires = new DateTime($item['expires_at']);
+                $diff = $today->diff($expires);
+                $item['days_until_expiry'] = $diff->invert ? -$diff->days : $diff->days;
+            } else {
+                $item['days_until_expiry'] = null;
+            }
+        }
+
+        $response->getBody()->write(json_encode(['success' => true, 'items' => $items]));
+        return $response->withHeader('Content-Type', 'application/json');
+    });
+
+    // Add or update inventory item
+    $group->post('', function ($request, $response) use ($db) {
+        $familyId = $request->getAttribute('family_id');
+        $data = $request->getParsedBody();
+
+        if (empty($data['ingredient_id']) || !isset($data['quantity'])) {
+            $response->getBody()->write(json_encode(['success' => false, 'error' => 'ingredient_id und quantity erforderlich']));
+            return $response->withStatus(400)->withHeader('Content-Type', 'application/json');
+        }
+
+        // Upsert - update if exists, insert if not
+        $stmt = $db->prepare("
+            INSERT INTO inventory (family_id, ingredient_id, quantity, unit, expires_at, storage_location, updated_at)
+            VALUES (:family_id, :ingredient_id, :quantity, :unit, :expires_at, :storage, CURRENT_TIMESTAMP)
+            ON CONFLICT(family_id, ingredient_id) DO UPDATE SET
+                quantity = quantity + :quantity,
+                unit = :unit,
+                expires_at = COALESCE(:expires_at, expires_at),
+                storage_location = COALESCE(:storage, storage_location),
+                updated_at = CURRENT_TIMESTAMP
+        ");
+
+        $stmt->execute([
+            'family_id' => $familyId,
+            'ingredient_id' => (int) $data['ingredient_id'],
+            'quantity' => (float) $data['quantity'],
+            'unit' => $data['unit'] ?? 'g',
+            'expires_at' => $data['expires_at'] ?? null,
+            'storage' => $data['storage_location'] ?? null
+        ]);
+
+        $response->getBody()->write(json_encode(['success' => true]));
+        return $response->withHeader('Content-Type', 'application/json');
+    });
+
+    // Update inventory item quantity (set absolute value)
+    $group->put('/{ingredient_id}', function ($request, $response, array $args) use ($db) {
+        $familyId = $request->getAttribute('family_id');
+        $ingredientId = (int) $args['ingredient_id'];
+        $data = $request->getParsedBody();
+
+        $stmt = $db->prepare("
+            UPDATE inventory SET
+                quantity = :quantity,
+                unit = COALESCE(:unit, unit),
+                expires_at = COALESCE(:expires_at, expires_at),
+                storage_location = COALESCE(:storage, storage_location),
+                updated_at = CURRENT_TIMESTAMP
+            WHERE family_id = :family_id AND ingredient_id = :ingredient_id
+        ");
+
+        $stmt->execute([
+            'family_id' => $familyId,
+            'ingredient_id' => $ingredientId,
+            'quantity' => (float) ($data['quantity'] ?? 0),
+            'unit' => $data['unit'] ?? null,
+            'expires_at' => $data['expires_at'] ?? null,
+            'storage' => $data['storage_location'] ?? null
+        ]);
+
+        if ($stmt->rowCount() === 0) {
+            // Insert if not exists
+            $stmt = $db->prepare("
+                INSERT INTO inventory (family_id, ingredient_id, quantity, unit, expires_at, storage_location)
+                VALUES (?, ?, ?, ?, ?, ?)
+            ");
+            $stmt->execute([
+                $familyId, $ingredientId,
+                (float) ($data['quantity'] ?? 0),
+                $data['unit'] ?? 'g',
+                $data['expires_at'] ?? null,
+                $data['storage_location'] ?? null
+            ]);
+        }
+
+        $response->getBody()->write(json_encode(['success' => true]));
+        return $response->withHeader('Content-Type', 'application/json');
+    });
+
+    // Delete inventory item
+    $group->delete('/{ingredient_id}', function ($request, $response, array $args) use ($db) {
+        $familyId = $request->getAttribute('family_id');
+        $ingredientId = (int) $args['ingredient_id'];
+
+        $stmt = $db->prepare("DELETE FROM inventory WHERE family_id = ? AND ingredient_id = ?");
+        $stmt->execute([$familyId, $ingredientId]);
+
+        $response->getBody()->write(json_encode(['success' => true]));
+        return $response->withHeader('Content-Type', 'application/json');
+    });
+
+    // Quick add from ingredient search
+    $group->get('/search-ingredients', function ($request, $response) use ($db) {
+        $familyId = $request->getAttribute('family_id');
+        $params = $request->getQueryParams();
+        $search = $params['q'] ?? '';
+
+        if (strlen($search) < 2) {
+            $response->getBody()->write(json_encode(['success' => true, 'ingredients' => []]));
+            return $response->withHeader('Content-Type', 'application/json');
+        }
+
+        $stmt = $db->prepare("
+            SELECT i.id, i.name_de, i.default_unit, i.calories_per_100g, ic.name_de as category_name
+            FROM ingredients i
+            LEFT JOIN ingredient_categories ic ON ic.id = i.category_id
+            WHERE i.is_active = 1
+              AND (i.family_id IS NULL OR i.family_id = :family_id)
+              AND i.name_de LIKE :search
+            ORDER BY i.name_de
+            LIMIT 20
+        ");
+
+        $stmt->execute([
+            'family_id' => $familyId,
+            'search' => "%{$search}%"
+        ]);
+
+        $ingredients = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $response->getBody()->write(json_encode(['success' => true, 'ingredients' => $ingredients]));
+        return $response->withHeader('Content-Type', 'application/json');
+    });
+
+})->add($authMiddleware);
+
+// Catch-all for 404
+$app->map(['GET', 'POST', 'PUT', 'DELETE'], '/{routes:.+}', function ($request, $response) {
+    $response->getBody()->write(json_encode([
+        'success' => false,
+        'error' => 'Endpoint nicht gefunden',
+    ]));
+    return $response->withStatus(404)->withHeader('Content-Type', 'application/json');
+});
+
+$app->run();

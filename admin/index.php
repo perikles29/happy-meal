@@ -226,7 +226,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isLoggedIn) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HappyMeal Admin</title>
+    <title>Super Family Admin</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
@@ -238,7 +238,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isLoggedIn) {
     <div class="max-w-7xl mx-auto px-4">
         <div class="flex items-center justify-between h-16">
             <div class="flex items-center space-x-8">
-                <a href="?action=dashboard" class="font-bold text-xl">HappyMeal Admin</a>
+                <a href="?action=dashboard" class="font-bold text-xl">Super Family Admin</a>
                 <div class="hidden md:flex space-x-4">
                     <a href="?action=dashboard" class="hover:bg-blue-700 px-3 py-2 rounded">Dashboard</a>
                     <a href="?action=families" class="hover:bg-blue-700 px-3 py-2 rounded">Familien</a>

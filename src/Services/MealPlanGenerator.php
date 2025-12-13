@@ -60,14 +60,23 @@ class MealPlanGenerator
         $totalCost = 0;
         $errors = [];
 
+        // Get family meal settings (matrix and budget)
+        $familySettings = $this->getFamilyMealSettings($familyId);
+        $dailyBudget = $familySettings['daily_budget'];
+        $mealPlanMatrix = $familySettings['meal_plan_matrix'];
+
         // Generate each day sequentially
         for ($i = 0; $i < 7; $i++) {
             $date = date('Y-m-d', strtotime($weekStart . " +$i days"));
             $dayOfWeek = $i + 1; // 1 = Monday
+            $dayIdx = $i; // 0 = Monday, 6 = Sunday
 
             try {
                 $startTime = microtime(true);
-                $dayPlan = $this->generateDayPlan($familyId, $date);
+                // Generate skipList for this specific day from the matrix
+                $daySkipList = $this->generateSkipListFromMatrix($familyId, $dayIdx, $mealPlanMatrix);
+                
+                $dayPlan = $this->generateDayPlan($familyId, $date, $daySkipList, (int)$dailyBudget);
                 $duration = round(microtime(true) - $startTime, 2);
 
                 // Save to DB
@@ -121,6 +130,9 @@ class MealPlanGenerator
             'days_failed' => count($errors)
         ];
     }
+
+
+
 
     /**
      * Save a generated day plan to database
@@ -392,6 +404,19 @@ class MealPlanGenerator
                     }
                 }
             }
+            // Also consider recipes from the "real" meal_plan_items if they exist for this week
+            // (after RecipeImporter has run)
+            $stmtItems = $this->db->prepare("
+                SELECT r.name_de FROM meal_plan_items mpi
+                JOIN meal_plans mp ON mp.id = mpi.meal_plan_id
+                JOIN recipes r ON r.id = mpi.recipe_id
+                WHERE mp.family_id = ? AND mp.week_start = ?
+                AND mpi.day_of_week <= ? -- Only consider past days for variety
+            ");
+            $stmtItems->execute([$familyId, $weekStart, date('N', strtotime($date)) - 1]);
+            while($itemRow = $stmtItems->fetch(\PDO::FETCH_ASSOC)) {
+                $usedRecipes[] = $itemRow['name_de'];
+            }
         }
 
         return array_unique($usedRecipes);
@@ -410,6 +435,14 @@ class MealPlanGenerator
         $allergies = $this->collectAllergies($profiles);
         $preferences = $this->collectPreferences($profiles);
         $ingredients = $this->getAvailableIngredients($allergies);
+
+        // Get family meal settings (matrix and budget)
+        $familySettings = $this->getFamilyMealSettings($familyId);
+        $dailyBudget = $familySettings['daily_budget'];
+        $mealPlanMatrix = $familySettings['meal_plan_matrix'];
+        $dayIdx = (int)date('N', strtotime($startDate)) - 1; // 0 = Mon, 6 = Sun
+
+        $skipList = $this->generateSkipListFromMatrix($familyId, $dayIdx, $mealPlanMatrix);
 
         $prompt = $this->buildWeekPrompt($profiles, $allergies, $preferences, $ingredients, $startDate);
         $response = $this->callClaude($prompt);
@@ -816,6 +849,73 @@ FORMAT;
             throw new \Exception('JSON Parse-Fehler: ' . json_last_error_msg());
         }
 
+        // Recalculate totals (AI often makes math errors)
+        $data = $this->recalculateTotals($data);
+
+        return $data;
+    }
+
+    /**
+     * Recalculate day summary totals from actual meal prices
+     * AI often makes calculation errors, so we fix them here
+     */
+    private function recalculateTotals(array $data): array
+    {
+        if (empty($data['meals'])) {
+            return $data;
+        }
+
+        $totalCost = 0;
+        $personTotals = [];
+
+        foreach ($data['meals'] as $mealType => $meal) {
+            if (empty($meal)) continue;
+
+            // Recalculate meal total from portions
+            $mealCost = 0;
+            if (!empty($meal['portions'])) {
+                foreach ($meal['portions'] as $portion) {
+                    $portionPrice = (float)($portion['price'] ?? 0);
+                    $mealCost += $portionPrice;
+
+                    // Track per-person totals
+                    $name = $portion['name'] ?? 'Unknown';
+                    if (!isset($personTotals[$name])) {
+                        $personTotals[$name] = ['calories' => 0, 'protein' => 0, 'cost' => 0];
+                    }
+                    $personTotals[$name]['calories'] += (int)($portion['calories'] ?? 0);
+                    $personTotals[$name]['protein'] += (int)($portion['protein_g'] ?? 0);
+                    $personTotals[$name]['cost'] += $portionPrice;
+                }
+            }
+
+            // Use calculated meal cost or fall back to total_price
+            if ($mealCost > 0) {
+                $data['meals'][$mealType]['total_price'] = round($mealCost, 2);
+            }
+
+            $totalCost += (float)($data['meals'][$mealType]['total_price'] ?? 0);
+        }
+
+        // Update day summary
+        if (!isset($data['day_summary'])) {
+            $data['day_summary'] = [];
+        }
+        $data['day_summary']['total_cost'] = round($totalCost, 2);
+
+        // Update per-person summary
+        if (!empty($personTotals)) {
+            $data['day_summary']['per_person'] = [];
+            foreach ($personTotals as $name => $totals) {
+                $data['day_summary']['per_person'][] = [
+                    'name' => $name,
+                    'total_calories' => $totals['calories'],
+                    'total_protein_g' => $totals['protein'],
+                    'total_cost' => round($totals['cost'], 2)
+                ];
+            }
+        }
+
         return $data;
     }
 
@@ -837,3 +937,4 @@ FORMAT;
         return $days[$dayEn] ?? $dayEn;
     }
 }
+

@@ -19,6 +19,7 @@ class RecipeImporter
     private array $categoryCache = [];
     private array $ingredientCache = [];
     private ?int $generatedCategoryId = null;
+    private ?int $currentFamilyId = null;
 
     public function __construct(PDO $db)
     {
@@ -76,7 +77,8 @@ class RecipeImporter
         }
 
         $stats = ['recipes_created' => 0, 'items_created' => 0, 'ingredients_matched' => 0, 'ingredients_created' => 0];
-        $familyId = (int) $dayData['family_id'];
+        $this->currentFamilyId = (int) $dayData['family_id'];
+        $familyId = $this->currentFamilyId;
         $dayOfWeek = (int) $dayData['day_of_week'];
 
         foreach ($planData['meals'] as $mealType => $mealJson) {
@@ -124,18 +126,20 @@ class RecipeImporter
             return ['id' => (int) $existing['id'], 'created' => false, 'matched' => 0, 'created_ing' => 0];
         }
 
-        // Create new recipe
+        // Create new recipe (owned by family)
         $stmt = $this->db->prepare("
             INSERT INTO recipes (
-                name, name_de, description_de, meal_type, 
+                name, name_de, description_de, meal_type,
                 prep_time_min, cook_time_min, total_time_min,
-                calories_per_serving, protein_per_serving, 
-                base_servings, is_active, is_approved, is_budget_friendly
+                calories_per_serving, protein_per_serving,
+                base_servings, is_active, is_approved, is_budget_friendly,
+                family_id
             ) VALUES (
                 :name, :name, :desc, :type,
                 :prep, :cook, :total,
                 :cal, :prot,
-                :servings, 1, 1, 1
+                :servings, 1, 1, 1,
+                :family_id
             )
         ");
 
@@ -151,7 +155,8 @@ class RecipeImporter
             'total' => ($mealJson['prep_time_min'] ?? 15) + ($mealJson['cook_time_min'] ?? 15),
             'cal' => $mealJson['total_calories'] ? round($mealJson['total_calories'] / $servings) : 0,
             'prot' => 0, // Could calculate from ingredients
-            'servings' => $servings
+            'servings' => $servings,
+            'family_id' => $familyId  // Family owns this recipe
         ]);
 
         $recipeId = (int) $this->db->lastInsertId();
@@ -225,25 +230,27 @@ class RecipeImporter
             return ['id' => (int) $row['id'], 'is_new' => false];
         }
 
-        // 3. Create new ingredient
+        // 3. Create new ingredient (owned by family)
         $categoryId = $this->getGeneratedCategoryId();
-        
+
         $stmt = $this->db->prepare("
             INSERT INTO ingredients (
-                category_id, name, name_de, 
-                calories_per_100g, protein_per_100g, 
-                avg_price_per_unit, default_unit
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                category_id, name, name_de,
+                calories_per_100g, protein_per_100g,
+                avg_price_per_unit, default_unit,
+                family_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ");
-        
+
         $stmt->execute([
             $categoryId,
-            $name, 
+            $name,
             $name,
             $ingData['calories_per_100g'] ?? 0,
             $ingData['protein_per_100g'] ?? 0,
             $ingData['price_per_100g'] ?? 0,
-            $ingData['unit'] ?? 'g'
+            $ingData['unit'] ?? 'g',
+            $this->currentFamilyId  // Family owns this ingredient
         ]);
 
         return ['id' => (int) $this->db->lastInsertId(), 'is_new' => true];

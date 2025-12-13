@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use App\Models\Profile;
 use App\Models\Family;
+use App\Models\User;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use PDO;
@@ -15,6 +16,7 @@ class ProfileController
     private PDO $db;
     private Profile $profileModel;
     private Family $familyModel;
+    private User $userModel;
     private array $config;
 
     public function __construct(PDO $db, array $config)
@@ -23,6 +25,7 @@ class ProfileController
         $this->config = $config;
         $this->profileModel = new Profile($db);
         $this->familyModel = new Family($db);
+        $this->userModel = new User($db);
     }
 
     /**
@@ -32,6 +35,21 @@ class ProfileController
     {
         $familyId = $request->getAttribute('family_id');
         $profiles = $this->profileModel->getFamilyProfiles($familyId);
+
+        // Add email info for profiles with user accounts
+        foreach ($profiles as &$profile) {
+            if (!empty($profile['user_id'])) {
+                $user = $this->userModel->find($profile['user_id']);
+                if ($user && $user['is_active']) {
+                    $profile['email'] = $user['email'];
+                    $profile['has_login'] = true;
+                } else {
+                    $profile['has_login'] = false;
+                }
+            } else {
+                $profile['has_login'] = false;
+            }
+        }
 
         return $this->json($response, [
             'success' => true,
@@ -102,8 +120,38 @@ class ProfileController
                 'allergy_lupin' => !empty($data['allergy_lupin']) ? 1 : 0,
             ];
 
+            // Handle login credentials if provided
+            $userId = null;
+            if (!empty($data['email']) && !empty($data['password'])) {
+                // Validate email format
+                if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
+                    return $this->json($response, ['success' => false, 'error' => 'Ungültige E-Mail-Adresse'], 400);
+                }
+
+                // Check if email already exists
+                $existingUser = $this->userModel->findByEmail($data['email']);
+                if ($existingUser) {
+                    return $this->json($response, ['success' => false, 'error' => 'E-Mail wird bereits verwendet'], 400);
+                }
+
+                // Validate password (min 6 chars for family members)
+                if (strlen($data['password']) < 6) {
+                    return $this->json($response, ['success' => false, 'error' => 'Passwort muss mindestens 6 Zeichen haben'], 400);
+                }
+
+                // Create pre-verified user account
+                $userId = $this->userModel->createVerifiedUser($familyId, $data['email'], $data['password'], 'member');
+                $profileData['user_id'] = $userId;
+            }
+
             $profileId = $this->profileModel->createProfile($profileData);
             $profile = $this->profileModel->find($profileId);
+
+            // Add email to response if user was created
+            if ($userId) {
+                $profile['email'] = strtolower($data['email']);
+                $profile['has_login'] = true;
+            }
 
             return $this->json($response, [
                 'success' => true,
@@ -126,6 +174,19 @@ class ProfileController
 
         if (!$profile || $profile['family_id'] !== $familyId) {
             return $this->json($response, ['success' => false, 'error' => 'Profil nicht gefunden'], 404);
+        }
+
+        // Add email info if user exists
+        if (!empty($profile['user_id'])) {
+            $user = $this->userModel->find($profile['user_id']);
+            if ($user && $user['is_active']) {
+                $profile['email'] = $user['email'];
+                $profile['has_login'] = true;
+            } else {
+                $profile['has_login'] = false;
+            }
+        } else {
+            $profile['has_login'] = false;
         }
 
         return $this->json($response, [
@@ -170,12 +231,68 @@ class ProfileController
             }
         }
 
-        if (empty($updateData)) {
+        // Handle login credentials
+        if (isset($data['email']) || isset($data['password'])) {
+            $existingUserId = $profile['user_id'] ?? null;
+
+            // If email is provided (add/update login)
+            if (!empty($data['email'])) {
+                // Validate email format
+                if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
+                    return $this->json($response, ['success' => false, 'error' => 'Ungültige E-Mail-Adresse'], 400);
+                }
+
+                // Check if email is already used by another user
+                $existingUser = $this->userModel->findByEmail($data['email']);
+                if ($existingUser && (!$existingUserId || $existingUser['id'] !== $existingUserId)) {
+                    return $this->json($response, ['success' => false, 'error' => 'E-Mail wird bereits verwendet'], 400);
+                }
+
+                if ($existingUserId) {
+                    // Update existing user
+                    $this->userModel->updateEmail($existingUserId, $data['email']);
+                    if (!empty($data['password'])) {
+                        if (strlen($data['password']) < 6) {
+                            return $this->json($response, ['success' => false, 'error' => 'Passwort muss mindestens 6 Zeichen haben'], 400);
+                        }
+                        $this->userModel->updatePassword($existingUserId, $data['password']);
+                    }
+                } else {
+                    // Create new user for profile
+                    if (empty($data['password'])) {
+                        return $this->json($response, ['success' => false, 'error' => 'Passwort erforderlich für neuen Login'], 400);
+                    }
+                    if (strlen($data['password']) < 6) {
+                        return $this->json($response, ['success' => false, 'error' => 'Passwort muss mindestens 6 Zeichen haben'], 400);
+                    }
+                    $userId = $this->userModel->createVerifiedUser($familyId, $data['email'], $data['password'], 'member');
+                    $updateData['user_id'] = $userId;
+                }
+            } elseif ($data['email'] === '' && $existingUserId) {
+                // Remove login (set email to empty string means remove)
+                // We soft-delete by setting user inactive, keep user_id reference
+                $this->userModel->update($existingUserId, ['is_active' => 0]);
+            }
+        }
+
+        if (empty($updateData) && !isset($data['email']) && !isset($data['password'])) {
             return $this->json($response, ['success' => false, 'error' => 'Keine gültigen Felder'], 400);
         }
 
-        $this->profileModel->updateProfile($profileId, $updateData);
+        if (!empty($updateData)) {
+            $this->profileModel->updateProfile($profileId, $updateData);
+        }
+
         $updated = $this->profileModel->find($profileId);
+
+        // Add email info if user exists
+        if (!empty($updated['user_id'])) {
+            $user = $this->userModel->find($updated['user_id']);
+            if ($user && $user['is_active']) {
+                $updated['email'] = $user['email'];
+                $updated['has_login'] = true;
+            }
+        }
 
         return $this->json($response, [
             'success' => true,
